@@ -18,7 +18,7 @@ Feature 1 (in progress): enter a Lichess or Chess.com username → show a **Styl
 (see "Style Report prototype" in `PLAN.md` for the target output).
 
 Remaining MVP checklist (one at a time, in order):
-1. Username import + Style Report ← v1 done 2026-12-10 (shareable image still to do)
+1. Username import + Style Report + shareable card ← done 2026-12-10
 2. Twin bot at your rating (opening book + Maia-2)
 3. +100 / +200 levels
 4. Post-game "where your better twin differed" (top 3 moments)
@@ -71,6 +71,8 @@ Website: `npm run dev` (from `web/`). The website reads the backend address from
 - `web/` uses Next.js 16 with Cache Components: read `web/node_modules/next/dist/docs/` before
   writing Next.js code; data reads that depend on the URL must sit inside `<Suspense>`.
 - `strftime("%-d")` doesn't work on Windows; format dates in Python by hand.
+- `uvicorn --reload` can hang on Windows after a file change. If the API serves stale data, stop it
+  and start it again.
 - Report numbers were checked against the PLAN.md prototype (founder accounts) and match.
 
 ## Decisions log
@@ -82,4 +84,9 @@ Website: `npm run dev` (from `web/`). The website reads the backend address from
 - 2026-12-10: Design: cool chessboard palette (ink `#1B2A41`, paper `#F3F5F7`), Bricolage Grotesque +
   Public Sans, "mirror" reflection of the name as the signature element. Wins blue `#2563C9`,
   losses orange `#D9480F`, draws grey (checked for colour-blind safety; teal/magenta failed).
-- Not done yet from the Style Report checklist: shareable image for social posts.
+- 2026-12-10: Report made beginner-friendly: a plain-English line under every number; "Your style in
+  3 sentences" (built in `api/app/report.py` → `style_summary`) and "Your top 3 things to train" at the top.
+  Rule from now on: every new number in the UI gets a one-line plain-English explanation.
+- 2026-12-10: Shareable card: 1200×630 PNG at `/report/{site}/{user}/card` (`?download=1` to save),
+  same card as the link preview (`opengraph-image.tsx`). Drawn with `next/og` (no new package);
+  fonts are static TTFs in `web/assets/` (Google Fonts, OFL). Set `SITE_URL` when deployed.

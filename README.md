@@ -44,6 +44,12 @@ npm run dev
 Open http://localhost:3000. A report also has its own link you can share, for example
 http://localhost:3000/report/lichess/imoglosing.
 
+## Sharing
+
+Every report has a **Download image** button (a 1200×630 card) and a **Copy link** button. Pasting the
+link into a chat shows the same card as the preview. When the site is online, set the `SITE_URL`
+environment variable (e.g. `https://your-domain.com`) so previews point to the right address.
+
 ## Notes
 
 - Game downloads are cached for one hour in `api/cache/`, so reloading a report is fast.

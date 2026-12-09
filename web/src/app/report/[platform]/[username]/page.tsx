@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { CopyLinkButton } from "@/components/CopyLinkButton";
 import { Mirror } from "@/components/Mirror";
 import { ScoreLegend, ScoreList } from "@/components/ScoreBar";
 import { type Count, endingName, fetchReport, type Platform, PLATFORM_NAMES, type Report } from "@/lib/report";
@@ -20,6 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${name}'s Style Report | Doppelganger`,
     description: `How ${name} plays on ${site}: openings, results, habits and what to train first.`,
+    twitter: { card: "summary_large_image" },
   };
 }
 
@@ -169,6 +171,7 @@ function StyleReport({ report }: { report: Report }) {
   const { player, sample, results, openings, endings, style, engine } = report;
   const site = PLATFORM_NAMES[player.platform];
   const ratings = listRatings(report);
+  const cardUrl = `/report/${player.platform}/${encodeURIComponent(player.username)}/card`;
 
   return (
     <article className="mt-12">
@@ -218,6 +221,34 @@ function StyleReport({ report }: { report: Report }) {
           </ol>
         </section>
       )}
+
+      <section className="mt-14 grid items-center gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        {/* eslint-disable-next-line @next/next/no-img-element -- the card is already a generated PNG */}
+        <img
+          src={cardUrl}
+          alt={`Style Report card for ${player.username}: ${style.label}`}
+          width={1200}
+          height={630}
+          className="h-auto w-full rounded-xl shadow-[0_1px_0_rgba(27,42,65,0.08),0_12px_32px_-12px_rgba(27,42,65,0.35)]"
+        />
+        <div>
+          <h2 className="font-display text-2xl font-bold">Share your report</h2>
+          <p className="mt-2 text-ink/80">
+            Download this card to post on social media, or copy the link. When you paste the link in a chat, this card
+            shows up as the preview.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <a
+              href={`${cardUrl}?download=1`}
+              download
+              className="rounded-lg bg-ink px-5 py-3 font-semibold text-paper hover:bg-ink/90"
+            >
+              Download image
+            </a>
+            <CopyLinkButton />
+          </div>
+        </div>
+      </section>
 
       <div className="mt-16 flex flex-wrap items-end justify-between gap-4 border-b-2 border-ink/10 pb-4">
         <h2 className="font-display text-3xl font-bold">The details</h2>

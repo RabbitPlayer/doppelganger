@@ -6,6 +6,8 @@ const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: [
 const publicSans = Public_Sans({ variable: "--font-public", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  // Full site address, needed so link previews can find the card image. Set SITE_URL when deployed.
+  metadataBase: new URL(process.env.SITE_URL ?? "http://localhost:3000"),
   title: "Doppelganger: beat the better version of yourself",
   description: "Enter your Lichess or Chess.com username and get a free Style Report of how you play.",
 };
