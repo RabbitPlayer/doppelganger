@@ -106,9 +106,49 @@ function Section({ title, note, children }: { title: string; note?: string; chil
   );
 }
 
-function SubHeading({ children }: { children: React.ReactNode }) {
-  return <h3 className="mt-5 mb-1 text-sm font-semibold text-muted first:mt-0">{children}</h3>;
+function SubHeading({ children, explain }: { children: React.ReactNode; explain?: string }) {
+  return (
+    <div className="mt-6 mb-2 first:mt-0">
+      <h3 className="text-sm font-semibold text-muted">{children}</h3>
+      {explain && <p className="text-sm text-ink/80">{explain}</p>}
+    </div>
+  );
 }
+
+// Plain-English lines shown under specific numbers, keyed by the row label the backend sends.
+const OPPONENT_HINTS: Record<string, string> = {
+  "50+ points higher": "How you do against people rated at least 50 points above you.",
+  "Within 50 points": "How you do against people at about your level.",
+  "50+ points lower": "How you do against people rated at least 50 points below you. You should win most of these.",
+};
+const LENGTH_HINTS: Record<string, string> = {
+  "Up to 30 moves": "Short games are usually decided by an early trap or a big blunder.",
+  "31–60 moves": "Most games end here, in the middlegame or early endgame.",
+  "Over 60 moves": "Long games usually come down to the endgame and the clock.",
+};
+const SPEED_HINTS: Record<string, string> = {
+  Bullet: "The fastest games: about 1 to 2 minutes each.",
+  Blitz: "Fast games: about 3 to 5 minutes each.",
+  Rapid: "Slower games: 10 minutes or more each, more time to think.",
+  Classical: "Long games: 30 minutes or more each.",
+  Daily: "Correspondence: a day or more per move.",
+};
+const COLOR_HINTS: Record<string, string> = {
+  White: "Games where you had the white pieces and moved first.",
+  Black: "Games where you had the black pieces and moved second.",
+};
+const LOSS_HINTS: Record<string, string> = {
+  time: "Your clock ran out.",
+  resign: "You gave up the game.",
+  mate: "You got checkmated.",
+  abandoned: "You left the game before it finished.",
+};
+const WIN_HINTS: Record<string, string> = {
+  time: "Your opponent's clock ran out.",
+  resign: "Your opponent gave up.",
+  mate: "You checkmated them.",
+  abandoned: "Your opponent left the game.",
+};
 
 function listRatings(report: Report) {
   const parts = report.ratings.map((r) => `${r.speed.toLowerCase()} ${r.rating}`);
@@ -132,6 +172,10 @@ function StyleReport({ report }: { report: Report }) {
           {ratings ? `${ratings} on ${site}. ` : `On ${site}. `}
           Based on {sample.games} games from {sample.from} to {sample.to}, where you score{" "}
           <strong>{results.overall.score_pct}%</strong>.
+        </p>
+        <p className="mt-1 max-w-2xl text-sm text-ink/80">
+          Your rating goes up when you win and down when you lose, so it shows how strong you are right now. Your
+          score counts a win as 1 point and a draw as half, so 50% means you win as often as you lose.
         </p>
       </header>
 
@@ -163,40 +207,59 @@ function StyleReport({ report }: { report: Report }) {
         <h2 className="font-display text-3xl font-bold">The details</h2>
         <ScoreLegend />
       </div>
+      <p className="mt-4 max-w-2xl text-ink/80">
+        <strong className="text-ink">How to read the bars:</strong> the percentage is your score. A win counts as 1
+        point, a draw as half a point. 50% means you win as often as you lose; above 50% is good.
+      </p>
 
       <div className="mt-10 grid gap-x-16 gap-y-14 md:grid-cols-2">
         <Section title="Results">
           <SubHeading>By colour</SubHeading>
-          <ScoreList buckets={results.by_color} />
-          <SubHeading>By time control</SubHeading>
-          <ScoreList buckets={results.by_speed} />
+          <ScoreList buckets={results.by_color} hints={COLOR_HINTS} />
+          <SubHeading explain="How well you do in each speed of game.">By time control</SubHeading>
+          <ScoreList buckets={results.by_speed} hints={SPEED_HINTS} />
         </Section>
 
-        <Section title="Stronger and weaker opponents" note="Rating difference at the start of the game.">
-          <ScoreList buckets={report.opponents} empty="No rated games yet." />
-          <SubHeading>By game length</SubHeading>
-          <ScoreList buckets={report.length} />
+        <Section
+          title="Stronger and weaker opponents"
+          note="Ratings are compared at the start of each game."
+        >
+          <ScoreList buckets={report.opponents} empty="No rated games yet." hints={OPPONENT_HINTS} />
+          <SubHeading explain="Counted in your moves plus your opponent's moves, so 30 moves means 30 each.">
+            By game length
+          </SubHeading>
+          <ScoreList buckets={report.length} hints={LENGTH_HINTS} />
         </Section>
 
         <Section title="Openings as White">
-          <SubHeading>Your first move</SubHeading>
+          <SubHeading explain="The very first move you play with white, and how you score after it.">
+            Your first move
+          </SubHeading>
           <ScoreList buckets={openings.white_first_move} />
-          <SubHeading>Most played openings</SubHeading>
+          <SubHeading explain="The openings your games turned into most often, and your score in each.">
+            Most played openings
+          </SubHeading>
           <ScoreList buckets={openings.as_white} empty="Not enough games yet." />
         </Section>
 
         <Section title="Openings as Black">
-          <SubHeading>Against 1.e4</SubHeading>
+          <SubHeading explain="Your usual reply when White starts by moving the king's pawn two squares.">
+            Against 1.e4
+          </SubHeading>
           <ScoreList buckets={openings.black_vs_e4} />
-          <SubHeading>Against 1.d4</SubHeading>
+          <SubHeading explain="Your usual reply when White starts by moving the queen's pawn two squares.">
+            Against 1.d4
+          </SubHeading>
           <ScoreList buckets={openings.black_vs_d4} />
-          <SubHeading>Most played openings</SubHeading>
+          <SubHeading explain="The openings your games turned into most often, and your score in each.">
+            Most played openings
+          </SubHeading>
           <ScoreList buckets={openings.as_black} empty="Not enough games yet." />
         </Section>
 
-        <Section title="How your games end">
-          <Endings title="When you lose" counts={endings.losses} total={endings.total_losses} />
-          <Endings title="When you win" counts={endings.wins} total={results.overall.wins} />
+        <Section title="How your games end" note="The percentages show what share of those games ended each way.">
+          <Endings title="When you lose" counts={endings.losses} total={endings.total_losses} hints={LOSS_HINTS} />
+          <Endings title="When you win" counts={endings.wins} total={results.overall.wins} hints={WIN_HINTS} />
           {results.overall.draws > 0 && (
             <Endings title="When you draw" counts={endings.draws} total={results.overall.draws} />
           )}
@@ -208,32 +271,61 @@ function StyleReport({ report }: { report: Report }) {
               label="Castles"
               value={`${style.castled_pct}% of games`}
               detail={
-                style.avg_castle_move
-                  ? `Usually around move ${style.avg_castle_move}, kingside ${style.kingside_pct}% of the time.`
-                  : undefined
+                "How often you castle, the move that tucks your king away safely." +
+                (style.avg_castle_move
+                  ? ` You usually do it around move ${style.avg_castle_move}, on the kingside ${style.kingside_pct}% of the time.`
+                  : "")
               }
             />
             <Habit
               label="Early queen moves"
               value={`${style.early_queen_moves_per_game} per game`}
-              detail="Queen moves in your first 10 moves."
+              detail="How often you move your queen in your first 10 moves. Bringing it out early can get it chased around."
             />
-            <Habit label="Captures" value={`${style.capture_pct}% of moves`} />
-            <Habit label="Checks" value={`${style.check_pct}% of moves`} />
+            <Habit
+              label="Captures"
+              value={`${style.capture_pct}% of moves`}
+              detail="How often your move takes one of your opponent's pieces. Around 20–25% is normal."
+            />
+            <Habit
+              label="Checks"
+              value={`${style.check_pct}% of moves`}
+              detail="How often your move attacks the enemy king. Higher means a more attacking style."
+            />
           </dl>
         </Section>
 
         {engine && (
           <Section
             title="Engine check"
-            note={`From ${engine.games} games you had analyzed on ${site}. Analyze more games there for sharper numbers.`}
+            note={`A chess computer checked ${engine.games} of your games on ${site}. Ask ${site} to analyze more games for sharper numbers.`}
           >
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
-              <Stat label="Accuracy" value={engine.accuracy !== null ? `${engine.accuracy}%` : null} />
-              <Stat label="Average centipawn loss" value={engine.acpl} />
-              <Stat label="Blunders per game" value={engine.blunders_per_game} />
-              <Stat label="Mistakes per game" value={engine.mistakes_per_game} />
-              <Stat label="Inaccuracies per game" value={engine.inaccuracies_per_game} />
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
+              <Stat
+                label="Accuracy"
+                value={engine.accuracy !== null ? `${engine.accuracy}%` : null}
+                explain="How close your moves were to the computer's best moves. 100% would be perfect."
+              />
+              <Stat
+                label="Average centipawn loss"
+                value={engine.acpl}
+                explain="How much you give away per move compared with the best move, in hundredths of a pawn. Lower is better."
+              />
+              <Stat
+                label="Blunders per game"
+                value={engine.blunders_per_game}
+                explain="A blunder is a bad move that throws away a lot, like losing a piece or the game."
+              />
+              <Stat
+                label="Mistakes per game"
+                value={engine.mistakes_per_game}
+                explain="A mistake is smaller than a blunder but still costs you real chances."
+              />
+              <Stat
+                label="Inaccuracies per game"
+                value={engine.inaccuracies_per_game}
+                explain="An inaccuracy is a slightly weaker move than the best one."
+              />
             </dl>
             {engine.phases.length > 0 && <BlunderPhases phases={engine.phases} />}
           </Section>
@@ -263,19 +355,30 @@ function StyleReport({ report }: { report: Report }) {
   );
 }
 
-function Endings({ title, counts, total }: { title: string; counts: Count[]; total: number }) {
+function Endings({
+  title,
+  counts,
+  total,
+  hints = {},
+}: {
+  title: string;
+  counts: Count[];
+  total: number;
+  hints?: Record<string, string>;
+}) {
   if (total === 0) return null;
   return (
-    <div className="mt-5 first:mt-0">
+    <div className="mt-6 first:mt-0">
       <h3 className="text-sm font-semibold text-muted">
         {title} ({total} {total === 1 ? "game" : "games"})
       </h3>
-      <ul className="mt-2 space-y-1.5">
+      <ul className="mt-2 space-y-2">
         {counts.map((c) => (
-          <li key={c.label} className="grid grid-cols-[minmax(0,9rem)_1fr_3.5rem] items-center gap-3">
+          <li key={c.label} className="grid grid-cols-[minmax(0,9rem)_1fr_3.5rem] items-center gap-x-3">
             <span className="truncate text-sm">{endingName(c.label)}</span>
             <span className="h-2 rounded-[4px] bg-ink/70" style={{ width: `${c.pct ?? 0}%` }} aria-hidden="true" />
             <span className="text-right text-sm font-semibold">{c.pct}%</span>
+            {hints[c.label] && <span className="col-span-3 text-sm text-ink/80">{hints[c.label]}</span>}
           </li>
         ))}
       </ul>
@@ -290,17 +393,18 @@ function Habit({ label, value, detail }: { label: string; value: string; detail?
         <dt className="font-medium">{label}</dt>
         <dd className="font-display text-xl font-bold">{value}</dd>
       </div>
-      {detail && <p className="mt-0.5 text-sm text-muted">{detail}</p>}
+      {detail && <p className="mt-0.5 text-sm text-ink/80">{detail}</p>}
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string | number | null }) {
+function Stat({ label, value, explain }: { label: string; value: string | number | null; explain: string }) {
   if (value === null) return null;
   return (
     <div>
       <dt className="text-sm text-muted">{label}</dt>
       <dd className="font-display text-3xl font-bold">{value}</dd>
+      <dd className="text-sm text-ink/80">{explain}</dd>
     </div>
   );
 }
@@ -310,6 +414,9 @@ function BlunderPhases({ phases }: { phases: NonNullable<Report["engine"]>["phas
   return (
     <div className="mt-8">
       <h3 className="text-sm font-semibold text-muted">Share of your moves that are blunders</h3>
+      <p className="text-sm text-ink/80">
+        Which part of the game your blunders happen in. The longest bar is where to be most careful.
+      </p>
       <ul className="mt-2 space-y-2">
         {phases.map((p) => (
           <li key={p.label} className="grid grid-cols-[minmax(0,9rem)_1fr_3.5rem] items-center gap-3">
