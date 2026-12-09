@@ -136,9 +136,9 @@ def opponents_section(games: list[Game]) -> list[dict]:
     rated = [g for g in games if g.my_rating and g.opp_rating]
     gap = lambda g: g.opp_rating - g.my_rating  # noqa: E731
     return [
-        bucket("Opponents 50+ higher", [g for g in rated if gap(g) >= 50]),
+        bucket("50+ points higher", [g for g in rated if gap(g) >= 50]),
         bucket("Within 50 points", [g for g in rated if -50 < gap(g) < 50]),
-        bucket("Opponents 50+ lower", [g for g in rated if gap(g) <= -50]),
+        bucket("50+ points lower", [g for g in rated if gap(g) <= -50]),
     ]
 
 
@@ -311,7 +311,9 @@ def build_report(platform: str, username: str, games: list[Game]) -> dict:
     profile_url = (
         f"https://lichess.org/@/{username}" if platform == "lichess" else f"https://www.chess.com/member/{username}"
     )
-    when = lambda t: datetime.fromtimestamp(t, tz=timezone.utc).strftime("%b %d, %Y")  # noqa: E731
+    def when(t: int) -> str:  # "Dec 9, 2026"
+        d = datetime.fromtimestamp(t, tz=timezone.utc)
+        return f"{d:%b} {d.day}, {d.year}"
 
     report = {
         "player": {"username": display_name, "platform": platform, "profile_url": profile_url},

@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+/* Doppelganger design tokens: cool chessboard tones.
+   Win/draw/loss colours were checked for colour-blind safety (blue vs orange, grey midpoint). */
+@theme {
+  --color-ink: #1b2a41;
+  --color-paper: #f3f5f7;
+  --color-square: #c9d3df;
+  --color-muted: #566376;
+  --color-win: #2563c9;
+  --color-draw: #a3adb8;
+  --color-loss: #d9480f;
+
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-public), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-feature-settings: "tnum" 1; /* numbers line up in columns */
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-win);
+  outline-offset: 2px;
+}
+
+/* The twin: a faded upside-down copy under a name. */
+.reflection {
+  transform: scaleY(-1);
+  -webkit-mask-image: linear-gradient(to top, rgb(0 0 0 / 0.35), transparent 70%);
+  mask-image: linear-gradient(to top, rgb(0 0 0 / 0.35), transparent 70%);
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reflection {
+    animation: surface 1.2s ease-out both;
+  }
+  @keyframes surface {
+    from {
+      opacity: 0;
+      translate: 0 -0.15em;
+    }
+  }
+}

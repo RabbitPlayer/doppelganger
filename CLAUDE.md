@@ -18,7 +18,7 @@ Feature 1 (in progress): enter a Lichess or Chess.com username → show a **Styl
 (see "Style Report prototype" in `PLAN.md` for the target output).
 
 Remaining MVP checklist (one at a time, in order):
-1. Username import + Style Report ← now
+1. Username import + Style Report ← v1 done 2026-12-10 (shareable image still to do)
 2. Twin bot at your rating (opening book + Maia-2)
 3. +100 / +200 levels
 4. Post-game "where your better twin differed" (top 3 moments)
@@ -59,6 +59,27 @@ Remaining MVP checklist (one at a time, in order):
 
 Lichess `imoglosing`, Chess.com `Gamersweez` (founder, ~1800).
 
+## How to run
+
+See `README.md`. Backend: `api\.venv\Scripts\python -m uvicorn app.main:app --port 8000 --reload` (from `api/`).
+Website: `npm run dev` (from `web/`). The website reads the backend address from `API_URL`
+(default `http://127.0.0.1:8000`).
+
+## Gotchas
+
+- Lichess returns 404 on the games export without a `User-Agent` header. Always send one.
+- `web/` uses Next.js 16 with Cache Components: read `web/node_modules/next/dist/docs/` before
+  writing Next.js code; data reads that depend on the URL must sit inside `<Suspense>`.
+- `strftime("%-d")` doesn't work on Windows; format dates in Python by hand.
+- Report numbers were checked against the PLAN.md prototype (founder accounts) and match.
+
 ## Decisions log
 
 - 2026-12-10: Project set up; CLAUDE.md created from PLAN.md.
+- 2026-12-10: GitHub repo is **private** for now (PLAN.md has business research). Make public later.
+- 2026-12-10: Style Report v1 built. Last 1,000 standard games per account; 1-hour file cache.
+  Report is a server-rendered page at `/report/{lichess|chesscom}/{username}` so it can be shared.
+- 2026-12-10: Design: cool chessboard palette (ink `#1B2A41`, paper `#F3F5F7`), Bricolage Grotesque +
+  Public Sans, "mirror" reflection of the name as the signature element. Wins blue `#2563C9`,
+  losses orange `#D9480F`, draws grey (checked for colour-blind safety; teal/magenta failed).
+- Not done yet from the Style Report checklist: shareable image for social posts.
