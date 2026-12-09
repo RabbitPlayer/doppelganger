@@ -295,6 +295,89 @@ def train_first(report: dict) -> list[dict]:
     return ideas[:3]
 
 
+# ---------------------------------------------------------------- "your style in 3 sentences"
+
+WHITE_FIRST_MOVES = {
+    "1.e4": "1.e4 (the king's pawn)",
+    "1.d4": "1.d4 (the queen's pawn)",
+    "1.c4": "1.c4 (the English)",
+    "1.Nf3": "1.Nf3 (the Réti)",
+}
+REPLIES = {
+    "1...c5": "the Sicilian (1...c5)",
+    "1...e5": "1...e5",
+    "1...e6": "the French (1...e6)",
+    "1...c6": "the Caro-Kann (1...c6)",
+    "1...d5": "1...d5",
+    "1...g6": "1...g6",
+    "1...d6": "the Pirc (1...d6)",
+    "1...Nf6": "1...Nf6 (an Indian defence)",
+    "1...f5": "the Dutch (1...f5)",
+}
+
+
+def _main_choice(rows: list[dict], names: dict[str, str]) -> str | None:
+    if not rows or rows[0]["games"] < 3:
+        return None
+    return names.get(rows[0]["label"], rows[0]["label"])
+
+
+def style_summary(report: dict) -> list[str]:
+    style, openings, results, endings = report["style"], report["openings"], report["results"], report["endings"]
+
+    # 1. Who you are and what you play.
+    parts = []
+    white = _main_choice(openings["white_first_move"], WHITE_FIRST_MOVES)
+    vs_e4 = _main_choice(openings["black_vs_e4"], REPLIES)
+    vs_d4 = _main_choice(openings["black_vs_d4"], REPLIES)
+    if white:
+        parts.append(f"open with {white} as White")
+    if vs_e4 and vs_d4:
+        parts.append(f"answer 1.e4 with {vs_e4} and 1.d4 with {vs_d4} as Black")
+    elif vs_e4:
+        parts.append(f"answer 1.e4 with {vs_e4} as Black")
+    elif vs_d4:
+        parts.append(f"answer 1.d4 with {vs_d4} as Black")
+    first = f"You're a {style['label'][0].lower() + style['label'][1:]}"
+    first += f" who likes to {' and '.join(parts)}." if parts else "."
+
+    # 2. Habits.
+    if style["castled_pct"] >= 60:
+        habit = f"You castle in {style['castled_pct']}% of games"
+        if style["avg_castle_move"]:
+            habit += f", usually around move {style['avg_castle_move']}"
+    else:
+        habit = f"You often leave your king in the middle: you castle in only {style['castled_pct']}% of games"
+    q = style["early_queen_moves_per_game"]
+    habit += (
+        ", and you keep your queen at home early on." if q <= 0.6 else ", and you like to bring your queen out early."
+    )
+
+    # 3. Where you shine and where points slip away.
+    speeds = [b for b in results["by_speed"] if b["games"] >= FEW]
+    best = max(speeds, key=lambda b: b["score_pct"] or 0, default=None)
+    third = ""
+    if best and len(speeds) > 1:
+        third = f"You're at your best in {best['label'].lower()} games ({best['score_pct']}% score)"
+    leak = None
+    if endings["total_losses"] >= 5 and (endings["losses_on_time_pct"] or 0) >= 30:
+        leak = f"{endings['losses_on_time_pct']}% of your losses come from running out of time"
+    else:
+        stronger = report["opponents"][0]
+        if stronger["games"] >= FEW and (stronger["score_pct"] or 0) < 40:
+            leak = f"stronger players beat you most of the time ({stronger['score_pct']}% score)"
+    if third and leak:
+        third += f", but {leak}."
+    elif third:
+        third += "."
+    elif leak:
+        third = leak[0].upper() + leak[1:] + "."
+    else:
+        third = f"Overall you score {results['overall']['score_pct']}% across {results['overall']['games']} games."
+
+    return [first, habit, third]
+
+
 # ---------------------------------------------------------------- whole report
 
 
@@ -331,4 +414,5 @@ def build_report(platform: str, username: str, games: list[Game]) -> dict:
         "engine": engine_section(games),
     }
     report["train_first"] = train_first(report)
+    report["summary"] = style_summary(report)
     return report

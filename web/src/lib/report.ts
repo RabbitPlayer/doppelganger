@@ -59,6 +59,7 @@ export type Report = {
     phases: { label: string; moves: number; blunders: number; blunder_rate_pct: number | null }[];
   } | null;
   train_first: { title: string; why: string; tip: string }[];
+  summary: string[];
 };
 
 export type ReportResult = { ok: true; report: Report } | { ok: false; status: number; message: string };

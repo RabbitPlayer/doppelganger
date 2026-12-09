@@ -143,6 +143,14 @@ const LOSS_HINTS: Record<string, string> = {
   mate: "You got checkmated.",
   abandoned: "You left the game before it finished.",
 };
+const DRAW_HINTS: Record<string, string> = {
+  "draw-agreed": "You and your opponent agreed to a draw.",
+  repetition: "The same position came up three times, which is a draw.",
+  stalemate: "One side had no legal move but wasn't in check, which is a draw.",
+  "insufficient-material": "Neither side had enough pieces left to checkmate.",
+  "50-move-rule": "50 moves each passed with no capture or pawn move.",
+  "timeout-vs-insufficient": "A clock ran out, but the other side couldn't have checkmated anyway.",
+};
 const WIN_HINTS: Record<string, string> = {
   time: "Your opponent's clock ran out.",
   resign: "Your opponent gave up.",
@@ -179,15 +187,23 @@ function StyleReport({ report }: { report: Report }) {
         </p>
       </header>
 
-      <section className="mt-12 max-w-2xl border-l-4 border-ink pl-5">
-        <h2 className="sr-only">Your style</h2>
-        <p className="font-display text-3xl font-bold sm:text-4xl">{style.label}.</p>
-        <p className="mt-2 text-lg text-muted">{style.why}</p>
-      </section>
+      {report.summary?.length > 0 && (
+        <section className="mt-12 max-w-2xl border-l-4 border-ink pl-5">
+          <h2 className="font-display text-2xl font-bold">Your style in 3 sentences</h2>
+          <div className="mt-3 space-y-3 text-lg leading-relaxed">
+            {report.summary.map((sentence) => (
+              <p key={sentence}>{sentence}</p>
+            ))}
+          </div>
+        </section>
+      )}
 
       {report.train_first.length > 0 && (
         <section className="mt-14">
-          <h2 className="font-display text-2xl font-bold">What to train first</h2>
+          <h2 className="font-display text-2xl font-bold">
+            Your top {report.train_first.length === 1 ? "thing" : `${report.train_first.length} things`} to train
+          </h2>
+          <p className="mt-1 text-ink/80">The biggest leaks in your games, most important first.</p>
           <ol className="mt-5 grid gap-6 md:grid-cols-3">
             {report.train_first.map((idea, i) => (
               <li key={idea.title} className="rounded-xl bg-ink p-5 text-paper">
@@ -261,7 +277,7 @@ function StyleReport({ report }: { report: Report }) {
           <Endings title="When you lose" counts={endings.losses} total={endings.total_losses} hints={LOSS_HINTS} />
           <Endings title="When you win" counts={endings.wins} total={results.overall.wins} hints={WIN_HINTS} />
           {results.overall.draws > 0 && (
-            <Endings title="When you draw" counts={endings.draws} total={results.overall.draws} />
+            <Endings title="When you draw" counts={endings.draws} total={results.overall.draws} hints={DRAW_HINTS} />
           )}
         </Section>
 
