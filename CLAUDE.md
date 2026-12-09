@@ -14,12 +14,43 @@ Tagline: **"Beat the better version of yourself."** Full research brief: `PLAN.m
 
 ## Current phase: Validate (weeks 1–2)
 
-Feature 1 (in progress): enter a Lichess or Chess.com username → show a **Style Report**
-(see "Style Report prototype" in `PLAN.md` for the target output).
+Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' games, interview
+20 players, and 10 of them say they would pay.
+
+### Done so far (session 1, 2026-12-10)
+
+- Project set up: CLAUDE.md, `.gitignore`, README; git repo + **private** GitHub repo
+  (https://github.com/RabbitPlayer/doppelganger), 6 commits, all pushed.
+- Backend (`api/`): imports a player's last 1,000 standard games from Lichess or Chess.com,
+  normalizes both into one `Game` shape, 1-hour file cache, and builds the Style Report
+  (results by colour and time control, openings, how games end, stronger/weaker opponents,
+  game length, habits, engine stats where the site analyzed games, top 3 things to train,
+  style in 3 sentences). Numbers match the PLAN.md prototype for the founder's accounts.
+- Website (`web/`): home page with username form (Lichess / Chess.com), shareable report page
+  at `/report/{site}/{username}`, plain-English line under every number, works on phones.
+- Shareable card: 1200×630 PNG (download button + copy link), also used as the link preview.
+
+### Next steps (in order)
+
+1. **Founder tests with friends**: try the report on beginner friends' usernames and note what is
+   confusing. Fix wording or bugs before building anything new.
+2. **Open questions for the founder**:
+   - The card shows the rating of the most-played time control (Chess.com: Bullet 1593, not
+     blitz). Keep it, or always prefer blitz?
+   - When to make the GitHub repo public (PLAN.md wants a public portfolio repo).
+3. **Small polish not done yet**: test the card with very long usernames; hide one-game
+   opening rows; Chess.com opening names are still rougher than Lichess's.
+4. **Live demo** (PLAN.md: from week 3): deploy `web/` to Vercel and `api/` to Railway / Fly.io /
+   Modal on free tiers, set `SITE_URL` and `API_URL`. Needs the founder's accounts on those
+   services, so ask first.
+5. **Next feature: twin bot at your rating** (MVP checklist item 2): opening book from the
+   player's own games + Maia-2 at their rating, played on react-chessboard + chess.js.
+   Needs new installs (maia2 with PyTorch, which is large; react-chessboard, chess.js), so ask
+   before installing.
 
 Remaining MVP checklist (one at a time, in order):
 1. Username import + Style Report + shareable card ← done 2026-12-10
-2. Twin bot at your rating (opening book + Maia-2)
+2. Twin bot at your rating (opening book + Maia-2) ← next feature
 3. +100 / +200 levels
 4. Post-game "where your better twin differed" (top 3 moments)
 5. Accounts, saved games, progress chart
@@ -61,7 +92,8 @@ Lichess `imoglosing`, Chess.com `Gamersweez` (founder, ~1800).
 
 ## How to run
 
-See `README.md`. Backend: `api\.venv\Scripts\python -m uvicorn app.main:app --port 8000 --reload` (from `api/`).
+See `README.md`. Backend: `api\.venv\Scripts\python -m uvicorn app.main:app --port 8000` (from `api/`;
+restart it after changing Python code, since `--reload` can hang on Windows).
 Website: `npm run dev` (from `web/`). The website reads the backend address from `API_URL`
 (default `http://127.0.0.1:8000`).
 
