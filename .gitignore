@@ -1,0 +1,20 @@
+﻿# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+# Node / Next.js
+node_modules/
+.next/
+out/
+# Secrets and local files
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+# Cached game downloads
+cache/
