@@ -176,6 +176,13 @@ const WIN_HINTS: Record<string, string> = {
   abandoned: "Your opponent left the game.",
 };
 
+/** Smaller heading for long usernames, so the name stays on one line even on a phone. */
+function heroSize(name: string) {
+  if (name.length <= 10) return "text-[clamp(2.75rem,11vw,7.5rem)]";
+  if (name.length <= 16) return "text-[clamp(2rem,8vw,6rem)]";
+  return "text-[clamp(1.25rem,5.2vw,4.25rem)]";
+}
+
 function listRatings(report: Report) {
   const parts = report.ratings.map((r) => `${r.speed.toLowerCase()} ${r.rating}`);
   if (parts.length === 0) return "";
@@ -195,7 +202,7 @@ function StyleReport({ report, card }: { report: Report; card: string | null }) 
       {/* Hero: the player and their reflection */}
       <header>
         <p className="mb-3 text-muted">Style Report</p>
-        <Mirror text={player.username} className="text-[clamp(2.75rem,11vw,7.5rem)]" />
+        <Mirror text={player.username} className={heroSize(player.username)} />
         <p className="mt-2 max-w-2xl text-lg">
           {ratings ? `${ratings} on ${site}. ` : `On ${site}. `}
           Based on {sample.games} games from {sample.from} to {sample.to}, where you score{" "}

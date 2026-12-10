@@ -49,11 +49,21 @@ export function cardRating(report: Report, speed?: string | null): { speed: stri
   return report.ratings.find((r) => r.speed === main) ?? null;
 }
 
+// Rough width of each character in the display font, as a share of the font size.
+// Estimates lean wide so the name always fits; they don't need to be exact.
+function charWidth(ch: string): number {
+  if ("MWmw".includes(ch)) return 0.92;
+  if ("ijlI.,'!|".includes(ch)) return 0.3;
+  if ("frt-".includes(ch)) return 0.45;
+  if (ch >= "A" && ch <= "Z") return 0.7;
+  return 0.6;
+}
+
+/** Biggest font size (up to 132px) at which the username fits on one line in the left half of the card. */
 function nameSize(name: string) {
-  if (name.length <= 9) return 132;
-  if (name.length <= 13) return 104;
-  if (name.length <= 18) return 80;
-  return 64;
+  const available = 640; // left column width minus padding, with a little room to spare
+  const ems = [...name].reduce((sum, ch) => sum + charWidth(ch), 0);
+  return Math.max(24, Math.min(132, Math.floor(available / ems)));
 }
 
 export async function renderCard(
