@@ -232,14 +232,56 @@ def fetch_chesscom(username: str) -> list[Game]:
     return games[:MAX_GAMES]
 
 
+# A word that is really a chess move, e.g. "Nf6", "exd4", "e6" or the "O" left over from "O-O".
+_MOVE_WORD = re.compile(r"^(O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](x[a-h])?[1-8])$")
+
+# Chess.com web addresses drop apostrophes and accents; put them back, spelled the way Lichess does.
+_WORD_FIXES = {
+    "Kings": "King's",
+    "Queens": "Queen's",
+    "Bishops": "Bishop's",
+    "Petrovs": "Petrov's",
+    "Froms": "From's",
+    "Alekhines": "Alekhine",
+    "Owens": "Owen",
+    "Birds": "Bird",
+    "Reti": "Réti",
+    "Grunfeld": "Grünfeld",
+    "OKelly": "O'Kelly",
+}
+_PHRASE_FIXES = [
+    ("Van t ", "Van't "),
+    ("Caro Kann", "Caro-Kann"),
+    ("Nimzowitsch Larsen", "Nimzo-Larsen"),
+]
+# Same opening, different name on each site: use the Lichess name so reports from both sites match.
+_LICHESS_NAMES = [
+    ("King's Pawn Opening", "King's Pawn Game"),
+    ("Queen's Pawn Opening", "Queen's Pawn Game"),
+    ("Indian Game", "Indian Defense"),
+    ("Giuoco Piano Game", "Italian Game"),
+    ("Ruy Lopez Opening", "Ruy Lopez"),
+]
+
+
 def _opening_from_chesscom(raw: dict, headers: chess.pgn.Headers) -> str:
+    """Turn Chess.com's opening web address into a readable name.
+
+    ".../Sicilian-Defense-Old-Sicilian-Variation-2...e6" -> "Sicilian Defense Old Sicilian Variation"
+    """
     url = headers.get("ECOUrl") or raw.get("eco") or ""
-    slug = url.rstrip("/").rsplit("/", 1)[-1]
-    if not slug:
-        return "Unknown"
-    # "Sicilian-Defense-Mengarini-Variation-2...a6" -> "Sicilian Defense Mengarini Variation"
-    words = [w for w in slug.split("-") if w and not re.match(r"^\d", w)]
-    return " ".join(words) or "Unknown"
+    slug = url.rstrip("/").rsplit("/", 1)[-1].split("...")[0]  # moves come after "..."
+    words = [w for w in slug.split("-") if w and not w[0].isdigit() and not _MOVE_WORD.match(w)]
+    while words and words[-1] == "with":  # "Modern Defense with d4" loses its move and keeps a dangling "with"
+        words.pop()
+    name = " ".join(_WORD_FIXES.get(w, w) for w in words)
+    for old, new in _PHRASE_FIXES:
+        name = name.replace(old, new)
+    for old, new in _LICHESS_NAMES:
+        if name == old or name.startswith(old + " "):
+            name = new + name[len(old):]
+            break
+    return name if name and name != "Undefined" else "Unknown"
 
 
 def _parse_chesscom(raw: dict, username: str) -> Game | None:
