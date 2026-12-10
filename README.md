@@ -3,17 +3,27 @@
 **Beat the better version of yourself.** A chess app that learns how you play from your own games,
 then lets you play stronger copies of yourself.
 
-Right now it does step one: enter a Lichess or Chess.com username and get a free **Style Report**:
-your openings with scores, results by colour and time control, how your games end, how you do
-against stronger and weaker players, your habits, engine stats (for games analyzed on the site),
-and the three things to train first.
+Enter a Lichess or Chess.com username and you get:
+
+- a free **Style Report**: your openings with scores, results by colour and time control, how your games
+  end, how you do against stronger and weaker players, your habits, engine stats (for games analyzed on
+  the site), and the three things to train first;
+- **your twin**: a bot you can play that opens with *your* moves, taken from your own games, then plays
+  like a human at your rating using [Maia-2](https://github.com/CSSLab/maia2) (MIT). Levels: Twin,
+  Twin +100, Twin +200. Every twin move is labelled "from your games" or "Maia".
+
+**How much does the twin play like you?** We hide a player's newest 10% of games, build the twin from
+the rest, and count how often it picks the move they actually played. For the founder's Chess.com account
+(2,128 moves): **twin 54.9%**, plain Maia-2 49.9%, random moves 4.6%. Details: [`docs/twin-quality.md`](docs/twin-quality.md).
 
 ## How it's built
 
 | Folder | What it is |
 | --- | --- |
-| `api/` | Python backend (FastAPI + python-chess). Downloads games from Lichess / Chess.com and counts the stats. |
-| `web/` | Website (Next.js + Tailwind). Asks the backend for a report and shows it. |
+| `api/` | Python backend (FastAPI + python-chess + Maia-2). Downloads games from Lichess / Chess.com, builds the report and the twin. |
+| `api/app/twin/` | The twin: opening book, Maia-2, move picker, levels, move-match measurement. |
+| `web/` | Website (Next.js + Tailwind + react-chessboard + chess.js). Shows the report and the play page. |
+| `docs/` | Plans and the twin quality report. |
 
 ## Run it on your computer
 
@@ -27,6 +37,9 @@ cd api
 py -V:3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
+
+This installs PyTorch (about 240 MB download). The two Maia-2 model files (280 MB each) download
+into `api/models/maia2/` the first time a twin plays a move.
 
 Then, every time:
 
@@ -45,7 +58,18 @@ npm run dev
 ```
 
 Open http://localhost:3000. A report also has its own link you can share, for example
-http://localhost:3000/report/lichess/imoglosing.
+http://localhost:3000/report/lichess/imoglosing. Play a twin at `/play/{lichess|chesscom}/{username}`,
+or press **Play your twin** on a report.
+
+## Tests and checks
+
+From `api/`, with `.venv\Scripts\python`:
+
+- `-m pytest`: unit tests (made-up games; the Maia-2 tests are skipped if the models aren't downloaded).
+- `-m app.twin.evaluate chesscom:Gamersweez --doc ../docs/twin-quality.md`: measure move-match %.
+- `scripts/play_check.py chesscom Gamersweez`: play full games against a twin through the API.
+- `scripts/ui_check.py chesscom Gamersweez --phone --out ../screenshots`: play a full game on the
+  website in a hidden Edge browser (backend and website must be running).
 
 ## Sharing
 

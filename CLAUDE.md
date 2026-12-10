@@ -30,30 +30,49 @@ Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' 
   at `/report/{site}/{username}`, plain-English line under every number, works on phones.
 - Shareable card: 1200×630 PNG (download button + copy link), also used as the link preview.
 
+### Done in session 2 (2026-12-10): the twin bot (plan: `docs/plans/2026-12-10-twin-bot.md`)
+
+- Backend moved to **Python 3.12** (Maia-2 needs 3.10–3.12) with python-chess 1.11.2; reports for 8
+  cached accounts and a fresh re-import of 764 founder games were identical before/after.
+- `api/app/twin/`: `book.py` (your opening book), `maia.py` (Maia-2 wrapper), `player.py` (move picker +
+  Twin / +100 / +200 levels), `service.py` (twins kept in memory), `evaluate.py` (move-match %).
+- API: `GET /twin/{site}/{user}`, `POST /twin/{site}/{user}/move`, `GET /twin/{site}/{user}/quality`.
+- Website: `/play/{site}/{user}` (board, settings, badges, game end, move-match card) and a
+  "Play your twin" button on the report page.
+- Quality (`docs/twin-quality.md`): Chess.com Gamersweez, 2,128 hidden moves: **Twin 54.9%**, plain
+  Maia-2 49.9%, random 4.6% (inside the book: Twin 73% vs Maia-2 30%). Lichess imoglosing (318
+  moves, small sample): Twin 58.8%, Maia-2 52.8%, random 5.1%. PLAN.md gate "twin beats base Maia
+  on move-match" is met for the founder.
+- Tests: 46 pytest tests in `api/tests/` (made-up games only). Scripts: `api/scripts/play_check.py`
+  (full games through the API) and `api/scripts/ui_check.py` (full game in a hidden Edge browser).
+
 ### Next steps (in order)
 
-1. **Founder tests with friends**: try the report on beginner friends' usernames and note what is
-   confusing. Fix wording or bugs before building anything new.
-2. ~~Open questions for the founder~~: answered 2026-12-10 (see Decisions log).
-3. ~~Small polish~~: done 2026-12-10 (card rating switch, long usernames, one-game opening rows
-   hidden, Chess.com opening names cleaned and matched to Lichess names).
-4. **Live demo** (PLAN.md: from week 3): deploy `web/` to Vercel and `api/` to Railway / Fly.io /
+1. **Founder tests with friends**: the Style Report *and* the twin (play a game each). Note what is
+   confusing; fix wording or bugs before building anything new.
+2. **Known twin issues to watch** (not fixed yet):
+   - Players under ~1000 or over ~1900: Twin / +100 / +200 partly or fully play the same (Maia-2 has one
+     group for under 1100 and one for 2000+). The page explains it; a real fix needs another approach.
+   - Chess.com ratings run lower than Lichess ratings (Maia-2 learned from Lichess), so a Chess.com twin
+     may play a bit weaker than its owner. Could test rating offsets with `evaluate.py`.
+   - Against random moves the twin sometimes stalemates instead of mating (sampling); watch real games.
+   - The promotion picker hasn't been tested in a real browser yet (random test games never promoted).
+3. **Live demo** (PLAN.md: from week 3): deploy `web/` to Vercel and `api/` to Railway / Fly.io /
    Modal on free tiers, set `SITE_URL` and `API_URL`. Needs the founder's accounts on those
-   services, so ask first. **At the live demo, make the GitHub repo public**, but only after checking
-   the code and the whole git history for secrets, and after adding a screenshot and the live link to
-   the README.
-5. **Next feature: twin bot at your rating** (MVP checklist item 2): opening book from the
-   player's own games + Maia-2 at their rating, played on react-chessboard + chess.js.
-   Needs new installs (maia2 with PyTorch, which is large; react-chessboard, chess.js), so ask
-   before installing.
+   services, so ask first. The API now needs PyTorch (~1 GB RAM) and the two Maia-2 model files
+   (560 MB, downloaded on first use): many free tiers are too small; Modal is the likely fit.
+   **At the live demo, make the GitHub repo public**, but only after checking the code and the whole
+   git history for secrets, and after adding a screenshot and the live link to the README.
+4. **Next feature: post-game "where your better twin differed"** (MVP item 4): after a game, the 3
+   moments where the +200 twin would have played differently. Stockfish may judge, never pick.
 
 Remaining MVP checklist (one at a time, in order):
 1. Username import + Style Report + shareable card ← done 2026-12-10
-2. Twin bot at your rating (opening book + Maia-2) ← next feature
-3. +100 / +200 levels
-4. Post-game "where your better twin differed" (top 3 moments)
+2. Twin bot at your rating (opening book + Maia-2) ← done 2026-12-10
+3. +100 / +200 levels ← done 2026-12-10 (Maia-2 rating + 100/200; Clean Twin not yet)
+4. Post-game "where your better twin differed" (top 3 moments) ← next feature
 5. Accounts, saved games, progress chart
-6. Move-match % on every twin
+6. Move-match % on every twin ← done 2026-12-10 (measured in the background when a twin is opened)
 
 ## Stack (stick to this)
 
@@ -61,7 +80,7 @@ Remaining MVP checklist (one at a time, in order):
 | --- | --- |
 | Web app | Next.js (React, TypeScript) in `web/` |
 | Chessboard UI | react-chessboard + chess.js (do NOT use chessground, it is GPL-3) |
-| Backend + AI | Python, FastAPI, python-chess, maia2 in `api/` |
+| Backend + AI | Python **3.12**, FastAPI, python-chess 1.11, maia2 0.11 + torch 2.8 (CPU) in `api/` |
 | Judge engine | Stockfish, server side only |
 | Game import | Lichess API, Chess.com PubAPI |
 | Database + login | Supabase (later) |
@@ -95,6 +114,10 @@ See `README.md`. Backend: `api\.venv\Scripts\python -m uvicorn app.main:app --po
 restart it after changing Python code, since `--reload` can hang on Windows).
 Website: `npm run dev` (from `web/`). The website reads the backend address from `API_URL`
 (default `http://127.0.0.1:8000`).
+Tests: `api\.venv\Scripts\python -m pytest` (from `api/`). Move-match report:
+`api\.venv\Scripts\python -m app.twin.evaluate chesscom:Gamersweez lichess:imoglosing --doc ../docs/twin-quality.md`.
+Browser check: `api\.venv\Scripts\python scripts/ui_check.py chesscom Gamersweez --phone --out <folder>`
+(backend + website running).
 
 ## Gotchas
 
@@ -105,6 +128,16 @@ Website: `npm run dev` (from `web/`). The website reads the backend address from
 - `uvicorn --reload` can hang on Windows after a file change. If the API serves stale data, stop it
   and start it again.
 - Report numbers were checked against the PLAN.md prototype (founder accounts) and match.
+- **Backend must be Python 3.12** (`py install 3.12`, venv via `py -V:3.12 -m venv .venv`): maia2 refuses
+  3.13+ and pins torch 2.8 and python-chess < 2. Python 3.14 is still the system default.
+- Maia-2 model files (2 × 280 MB) live in `api/models/maia2/` (git-ignored); they download from Google
+  Drive on first use and are checked against fixed SHA-256 fingerprints.
+- react-chessboard v5: `boardStyle` *replaces* the default style, so spread `defaultBoardStyle(8)` first.
+  It has no promotion dialog (we built one) and pieces are named like `wP`.
+- The React lint (react-hooks v7) flags `performance.now()` / `Math.random()` in components even inside
+  click handlers: put them in small helpers outside the component.
+- Headless Edge screenshots can't go below ~500 px wide (pages look cut off). For phone checks use
+  `scripts/ui_check.py --phone`, which emulates a real 390 px screen.
 
 ## Decisions log
 
@@ -132,3 +165,13 @@ Website: `npm run dev` (from `web/`). The website reads the backend address from
 - 2026-12-10: "Things to train" checks every opening family (not just the 6 shown), counting one as a
   weakness only with 8+ games (`MIN_OPENING_GAMES`) and a score 15+ points below overall. At most one
   per colour: the lowest-scoring one.
+- 2026-12-10: Twin bot design (session 2). Opening book = positions before *your* moves in the first 30
+  half-moves of your games for that time control (fewer than 20 games: all time controls), matched by
+  position so transpositions merge; book moves are picked weighted by how often you played them. After
+  the book: Maia-2 (blitz model for bullet/blitz, rapid model otherwise) at your current rating
+  (+100/+200 for the levels), sampled from its probabilities ignoring moves under 2%. Your book is used
+  at every level. The browser keeps the game; the server is stateless per move.
+- 2026-12-10: No clock in v1 (founder's choice): the time control only picks games, rating and model.
+- 2026-12-10: Move-match: newest 10% of games hidden, twin built from the rest; top-1 match for Twin,
+  plain Maia-2 and random (exact 1/legal moves); also "as it plays" (sampled) and the inside-book split.
+  Results cached a day in `api/cache/quality-*.json`.
