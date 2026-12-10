@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 
 from .importers import Game
 
+MIN_OPENING_GAMES = 8  # an opening needs this many games before we call it a weakness
 FEW = 10  # below this many games, a number is shown as "too few to trust"
 SPEED_ORDER = ["bullet", "blitz", "rapid", "classical", "daily"]
 PHASES = [("Moves 1–10", 1, 10), ("Moves 11–30", 11, 30), ("Moves 31+", 31, 10_000)]
@@ -90,19 +91,27 @@ def results_section(games: list[Game]) -> dict:
     return {"overall": bucket("All games", games), "by_color": by_color, "by_speed": by_speed}
 
 
+def grouped(items: list[Game], key, top: int | None = None, min_games: int = 1) -> list[dict]:
+    """Score rows grouped by `key`, most games first. `top` keeps only the first few rows."""
+    groups: dict[str, list[Game]] = defaultdict(list)
+    for g in items:
+        k = key(g)
+        if k:
+            groups[k].append(g)
+    rows = [bucket(k, v) for k, v in groups.items() if len(v) >= min_games]
+    rows.sort(key=lambda r: r["games"], reverse=True)
+    return rows[:top]
+
+
+def opening_families(games: list[Game], color: str, min_games: int = 1) -> list[dict]:
+    """Every opening family the player had with one colour, most played first."""
+    mine = [g for g in games if g.my_color == color]
+    return grouped(mine, lambda g: opening_family(g.opening), min_games=min_games)
+
+
 def openings_section(games: list[Game]) -> dict:
     white = [g for g in games if g.my_color == "white"]
     black = [g for g in games if g.my_color == "black"]
-
-    def grouped(items: list[Game], key, top: int, min_games: int = 1) -> list[dict]:
-        groups: dict[str, list[Game]] = defaultdict(list)
-        for g in items:
-            k = key(g)
-            if k:
-                groups[k].append(g)
-        rows = [bucket(k, v) for k, v in groups.items() if len(v) >= min_games]
-        rows.sort(key=lambda r: r["games"], reverse=True)
-        return rows[:top]
 
     # Rows from a single game are hidden everywhere: one game says nothing about a player's openings.
     return {
@@ -113,8 +122,8 @@ def openings_section(games: list[Game]) -> dict:
         "black_vs_d4": grouped(
             [g for g in black if _first_move(g, 0) == "d4"], lambda g: "1..." + _first_move(g, 1), 4, min_games=2
         ),
-        "as_white": grouped(white, lambda g: opening_family(g.opening), 6, min_games=2),
-        "as_black": grouped(black, lambda g: opening_family(g.opening), 6, min_games=2),
+        "as_white": opening_families(games, "white", min_games=2)[:6],
+        "as_black": opening_families(games, "black", min_games=2)[:6],
     }
 
 
@@ -232,7 +241,7 @@ def engine_section(games: list[Game]) -> dict | None:
     }
 
 
-def train_first(report: dict) -> list[dict]:
+def train_first(report: dict, games: list[Game]) -> list[dict]:
     """Pick the 3 biggest, clearest leaks. Each idea gets a rough 'severity' so we can rank them."""
     ideas = []
     overall = report["results"]["overall"]["score_pct"] or 0
@@ -283,16 +292,22 @@ def train_first(report: dict) -> list[dict]:
                 "severity": worst["blunder_rate_pct"] * 4,
             })
 
-    for color, rows in (("White", report["openings"]["as_white"]), ("Black", report["openings"]["as_black"])):
-        for row in rows:
-            if row["games"] >= 8 and (row["score_pct"] or 0) <= overall - 15:
-                ideas.append({
-                    "title": f"Your {row['label']} as {color}",
-                    "why": f"You score {row['score_pct']}% in {row['games']} games with it, versus {overall}% overall.",
-                    "tip": "Review your last 5 games in this opening and find the move where things went wrong.",
-                    "severity": overall - row["score_pct"],
-                })
-                break
+    # Look at every opening, not only the 6 shown on the page; 8 games is the least we trust.
+    # At most one opening per colour: the one where you score worst compared with your overall score.
+    for color in ("white", "black"):
+        weak = [
+            row
+            for row in opening_families(games, color, min_games=MIN_OPENING_GAMES)
+            if (row["score_pct"] or 0) <= overall - 15
+        ]
+        if weak:
+            row = min(weak, key=lambda r: r["score_pct"] or 0)
+            ideas.append({
+                "title": f"Your {row['label']} as {color.title()}",
+                "why": f"You score {row['score_pct']}% in {row['games']} games with it, versus {overall}% overall.",
+                "tip": "Review your last 5 games in this opening and find the move where things went wrong.",
+                "severity": overall - row["score_pct"],
+            })
 
     ideas.sort(key=lambda i: i["severity"], reverse=True)
     for i in ideas:
@@ -418,6 +433,6 @@ def build_report(platform: str, username: str, games: list[Game]) -> dict:
         "style": style_section(games),
         "engine": engine_section(games),
     }
-    report["train_first"] = train_first(report)
+    report["train_first"] = train_first(report, games)
     report["summary"] = style_summary(report)
     return report

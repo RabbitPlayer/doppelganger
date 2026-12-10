@@ -129,5 +129,6 @@ Website: `npm run dev` (from `web/`). The website reads the backend address from
 - 2026-12-10: Opening rows need at least 2 games everywhere. Chess.com opening names are cleaned in
   `api/app/importers.py` (`_opening_from_chesscom`): moves removed, apostrophes/accents restored, and
   Lichess names used where the sites differ (Queen's Pawn Game, Indian Defense, Italian Game).
-  Known gap: "things to train" only looks at the top 6 openings per colour, so a weak opening in 7th
-  place (e.g. founder's Scotch Game as Black, 38% in 12 games) isn't suggested.
+- 2026-12-10: "Things to train" checks every opening family (not just the 6 shown), counting one as a
+  weakness only with 8+ games (`MIN_OPENING_GAMES`) and a score 15+ points below overall. At most one
+  per colour: the lowest-scoring one.
