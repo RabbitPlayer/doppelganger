@@ -13,6 +13,7 @@ import chess
 from ..importers import Game
 from ..report import SPEED_ORDER
 from .book import MIN_SPEED_GAMES
+from .evaluate import measure, save_quality, saved_quality
 from .maia import MoveModel, model_type
 from .player import LEVELS, Choice, GameOver, Twin, choose_move, level_info, make_twin
 
@@ -26,11 +27,14 @@ class BadMove(ValueError):
 
 
 class TwinService:
-    def __init__(self, load_games: Callable[[str, str], list[Game]], maia: MoveModel):
+    def __init__(self, load_games: Callable[[str, str], list[Game]], maia: MoveModel, background: bool = True):
         self.load_games = load_games
         self.maia = maia
+        self.background = background  # tests run the quality check right away instead of in a thread
         self._players: OrderedDict[tuple[str, str], tuple[float, list[Game], dict[str, Twin]]] = OrderedDict()
         self._lock = threading.Lock()
+        self._measuring: set[tuple[str, str]] = set()
+        self._failed: dict[tuple[str, str], str] = {}
 
     def _player(self, platform: str, username: str, refresh: bool) -> tuple[list[Game], dict[str, Twin]]:
         key = (platform, username.lower())
@@ -76,7 +80,44 @@ class TwinService:
             "min_speed_games": MIN_SPEED_GAMES,
             "speeds": speeds,
             "default_speed": default,
+            "quality": self.quality(platform, username),
         }
+
+    def quality(self, platform: str, username: str) -> dict:
+        """Move-match result: {"status": "done", ...numbers}, or "measuring", "too_few_games", "failed".
+        Starts measuring (about a minute) if there's no result from the last day."""
+        key = (platform, username.lower())
+        saved = saved_quality(platform, username)
+        if saved:
+            return {"status": "done", **saved}
+        with self._lock:
+            if key in self._measuring:
+                return {"status": "measuring"}
+            if key in self._failed:
+                return {"status": "failed", "message": self._failed[key]}
+            cached = self._players.get(key)
+            if cached is None:
+                return {"status": "not_started"}
+            games = cached[1]
+            if len(games) < 2:
+                return {"status": "too_few_games"}
+            self._measuring.add(key)
+
+        def run() -> None:
+            try:
+                save_quality(platform, username, measure(games, self.maia))
+            except Exception as exc:  # shown on the page instead of the numbers
+                with self._lock:
+                    self._failed[key] = f"Couldn't measure move-match ({type(exc).__name__})."
+            finally:
+                with self._lock:
+                    self._measuring.discard(key)
+
+        if self.background:
+            threading.Thread(target=run, daemon=True).start()
+            return {"status": "measuring"}
+        run()
+        return self.quality(platform, username)
 
     def warm_up(self, speed: str) -> None:
         """Load the Maia-2 model in the background while the player sets up the game,

@@ -22,8 +22,11 @@ def fake_load(platform, username):
 
 
 @pytest.fixture()
-def client(monkeypatch):
-    service = TwinService(load_games=fake_load, maia=FakeMaia())
+def client(monkeypatch, tmp_path):
+    import app.twin.evaluate as evaluate
+
+    monkeypatch.setattr(evaluate, "CACHE_DIR", tmp_path)  # never write test results into the real cache
+    service = TwinService(load_games=fake_load, maia=FakeMaia(), background=False)
     monkeypatch.setattr(main, "twin_service", service)
     return TestClient(main.app)
 
@@ -73,3 +76,21 @@ def test_bad_requests_are_explained(client, body, message):
 def test_unknown_player_and_site(client):
     assert client.get("/twin/lichess/nobody").status_code == 404
     assert client.get("/twin/fics/tester").status_code == 404
+
+
+def test_move_match_is_measured_and_saved(monkeypatch, tmp_path):
+    import app.twin.evaluate as evaluate
+
+    monkeypatch.setattr(evaluate, "CACHE_DIR", tmp_path)
+    service = TwinService(load_games=fake_load, maia=FakeMaia(), background=False)
+    monkeypatch.setattr(main, "twin_service", service)
+    client = TestClient(main.app)
+
+    assert client.get("/twin/lichess/tester/quality").json() == {"status": "not_started"}
+    info = client.get("/twin/lichess/tester").json()  # opening the twin starts the measurement
+    quality = info["quality"]
+    assert quality["status"] == "done"
+    assert quality["test_games"] == 6 and quality["positions"] > 0
+    assert 0 <= quality["random_pct"] <= quality["twin_pct"] <= 100
+    assert (tmp_path / "quality-lichess-tester.json").exists()
+    assert client.get("/twin/lichess/tester/quality").json()["status"] == "done"  # saved for a day

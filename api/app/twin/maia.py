@@ -96,11 +96,12 @@ class Maia2:
         from maia2.utils import mirror_move
 
         results: list[dict[str, float]] = []
-        with self._lock:
-            loaded = self._model(model_type(speed))
-            all_moves_dict, elo_dict, all_moves_reversed = self._prepared
-            for start in range(0, len(items), self.batch_size):
-                chunk = items[start : start + self.batch_size]
+        for start in range(0, len(items), self.batch_size):
+            chunk = items[start : start + self.batch_size]
+            # Lock one batch at a time, so live games still get their moves during a long quality check.
+            with self._lock:
+                loaded = self._model(model_type(speed))
+                all_moves_dict, elo_dict, all_moves_reversed = self._prepared
                 boards, selves, oppos, legals = [], [], [], []
                 for fen, elo_self, elo_oppo in chunk:
                     board_input, cat_self, cat_oppo, legal = preprocessing(

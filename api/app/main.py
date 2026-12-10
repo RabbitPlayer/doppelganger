@@ -73,6 +73,13 @@ def twin_info(platform: str, username: str):
         raise HTTPException(502, str(exc)) from exc
 
 
+@app.get("/twin/{platform}/{username}/quality")
+def twin_quality(platform: str, username: str):
+    """Move-match %: how often the twin picks the move this player actually played."""
+    _check_platform(platform)
+    return twin_service.quality(platform, username)
+
+
 class MoveRequest(BaseModel):
     speed: str
     level: str = "twin"
