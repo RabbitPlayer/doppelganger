@@ -17,22 +17,25 @@ and the three things to train first.
 
 ## Run it on your computer
 
-You need Python 3.12+ and Node.js 20+. Open two terminals.
+You need **Python 3.12** (exactly: the Maia-2 chess AI doesn't support 3.13+ yet) and Node.js 20+.
+On Windows, `py install 3.12` adds it next to any other Python. Open two terminals.
 
 **Terminal 1: backend** (first time only: create the environment and install packages)
 
 ```powershell
 cd api
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+py -V:3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
 
 Then, every time:
 
 ```powershell
 cd api
-.venv\Scripts\python -m uvicorn app.main:app --port 8000 --reload
+.venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
+
+Run the tests with `.venv\Scripts\python -m pytest` (from `api/`).
 
 **Terminal 2: website** (first time only: `cd web` then `npm install`)
 
