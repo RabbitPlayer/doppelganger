@@ -35,8 +35,8 @@ Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' 
 1. **Founder tests with friends**: try the report on beginner friends' usernames and note what is
    confusing. Fix wording or bugs before building anything new.
 2. ~~Open questions for the founder~~: answered 2026-12-10 (see Decisions log).
-3. **Small polish not done yet**: test the card with very long usernames; hide one-game
-   opening rows; Chess.com opening names are still rougher than Lichess's.
+3. ~~Small polish~~: done 2026-12-10 (card rating switch, long usernames, one-game opening rows
+   hidden, Chess.com opening names cleaned and matched to Lichess names).
 4. **Live demo** (PLAN.md: from week 3): deploy `web/` to Vercel and `api/` to Railway / Fly.io /
    Modal on free tiers, set `SITE_URL` and `API_URL`. Needs the founder's accounts on those
    services, so ask first. **At the live demo, make the GitHub repo public**, but only after checking
@@ -126,3 +126,8 @@ Website: `npm run dev` (from `web/`). The website reads the backend address from
   `?speed=blitz`; a shared report link takes `?card=blitz` so its link preview shows that rating.
 - 2026-12-10: Repo stays private until the live demo. Then make it public after a secrets check of
   the code and git history, with a screenshot and the live link in the README.
+- 2026-12-10: Opening rows need at least 2 games everywhere. Chess.com opening names are cleaned in
+  `api/app/importers.py` (`_opening_from_chesscom`): moves removed, apostrophes/accents restored, and
+  Lichess names used where the sites differ (Queen's Pawn Game, Indian Defense, Italian Game).
+  Known gap: "things to train" only looks at the top 6 openings per colour, so a weak opening in 7th
+  place (e.g. founder's Scotch Game as Black, 38% in 12 games) isn't suggested.
