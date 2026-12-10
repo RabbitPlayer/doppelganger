@@ -31,14 +31,22 @@ async function fonts() {
   ];
 }
 
-/** The rating for the time control the player plays most. */
-export function mainRating(report: Report): { speed: string; rating: number } | null {
+/** The time control the player plays most that has a rating, e.g. "Bullet". */
+export function mainSpeed(report: Report): string | null {
   const bySpeed = [...report.results.by_speed].sort((a, b) => b.games - a.games);
   for (const bucket of bySpeed) {
-    const found = report.ratings.find((r) => r.speed === bucket.label);
-    if (found) return found;
+    if (report.ratings.some((r) => r.speed === bucket.label)) return bucket.label;
   }
-  return report.ratings[0] ?? null;
+  return report.ratings[0]?.speed ?? null;
+}
+
+/** The rating to show on the card: the chosen time control if the player has it, else the most played one. */
+export function cardRating(report: Report, speed?: string | null): { speed: string; rating: number } | null {
+  const wanted = speed?.toLowerCase();
+  const chosen = wanted && report.ratings.find((r) => r.speed.toLowerCase() === wanted);
+  if (chosen) return chosen;
+  const main = mainSpeed(report);
+  return report.ratings.find((r) => r.speed === main) ?? null;
 }
 
 function nameSize(name: string) {
@@ -48,10 +56,14 @@ function nameSize(name: string) {
   return 64;
 }
 
-export async function renderCard(report: Report, extraHeaders: Record<string, string> = {}) {
+export async function renderCard(
+  report: Report,
+  speed?: string | null,
+  extraHeaders: Record<string, string> = {},
+) {
   const name = report.player.username;
   const site = PLATFORM_NAMES[report.player.platform];
-  const rating = mainRating(report);
+  const rating = cardRating(report, speed);
   const top = report.train_first[0];
   const size = nameSize(name);
 

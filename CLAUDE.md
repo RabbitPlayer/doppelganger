@@ -34,15 +34,14 @@ Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' 
 
 1. **Founder tests with friends**: try the report on beginner friends' usernames and note what is
    confusing. Fix wording or bugs before building anything new.
-2. **Open questions for the founder**:
-   - The card shows the rating of the most-played time control (Chess.com: Bullet 1593, not
-     blitz). Keep it, or always prefer blitz?
-   - When to make the GitHub repo public (PLAN.md wants a public portfolio repo).
+2. ~~Open questions for the founder~~: answered 2026-12-10 (see Decisions log).
 3. **Small polish not done yet**: test the card with very long usernames; hide one-game
    opening rows; Chess.com opening names are still rougher than Lichess's.
 4. **Live demo** (PLAN.md: from week 3): deploy `web/` to Vercel and `api/` to Railway / Fly.io /
    Modal on free tiers, set `SITE_URL` and `API_URL`. Needs the founder's accounts on those
-   services, so ask first.
+   services, so ask first. **At the live demo, make the GitHub repo public**, but only after checking
+   the code and the whole git history for secrets, and after adding a screenshot and the live link to
+   the README.
 5. **Next feature: twin bot at your rating** (MVP checklist item 2): opening book from the
    player's own games + Maia-2 at their rating, played on react-chessboard + chess.js.
    Needs new installs (maia2 with PyTorch, which is large; react-chessboard, chess.js), so ask
@@ -122,3 +121,8 @@ Website: `npm run dev` (from `web/`). The website reads the backend address from
 - 2026-12-10: Shareable card: 1200×630 PNG at `/report/{site}/{user}/card` (`?download=1` to save),
   same card as the link preview (`opengraph-image.tsx`). Drawn with `next/og` (no new package);
   fonts are static TTFs in `web/assets/` (Google Fonts, OFL). Set `SITE_URL` when deployed.
+- 2026-12-10: Card rating: a time-control switch (Bullet / Blitz / Rapid…) next to the card. Default is
+  the most-played time control; the label is always shown ("Bullet 1593"). The card URL takes
+  `?speed=blitz`; a shared report link takes `?card=blitz` so its link preview shows that rating.
+- 2026-12-10: Repo stays private until the live demo. Then make it public after a secrets check of
+  the code and git history, with a screenshot and the live link in the README.
