@@ -14,6 +14,7 @@ import { type GameEnd, gameEnd } from "@/lib/gameEnd";
 import type { LevelKey, TwinInfo, TwinMove } from "@/lib/twin";
 
 import { MoveList, type PlayedMove } from "./MoveList";
+import { MoveMatch } from "./MoveMatch";
 import { SourceBadge } from "./SourceBadge";
 
 type Side = "w" | "b";
@@ -288,6 +289,10 @@ export function TwinGame({ info }: { info: TwinInfo }) {
               )}
             </div>
           )}
+        </div>
+
+        <div className="mt-6 max-w-[560px]">
+          <MoveMatch platform={platform} username={username} initial={info.quality} />
         </div>
       </div>
 
