@@ -3,3 +3,7 @@ fastapi==0.166.0
 uvicorn[standard]==0.56.0
 chess==1.11.2  # maia2 needs python-chess below 2.0
 httpx==0.29.0
+# Twin bot: Maia-2 (MIT) predicts human moves. Its two model files (~280 MB each) download into
+# api/models/maia2 the first time they're used. torch is pinned by maia2 (CPU build on Windows).
+maia2==0.11.0
+torch==2.8.0

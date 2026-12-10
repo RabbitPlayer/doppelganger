@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.pyc
 .venv/
@@ -18,3 +18,5 @@ Thumbs.db
 .vscode/
 # Cached game downloads
 cache/
+# Maia-2 model files (downloaded on first use, hundreds of MB)
+api/models/
