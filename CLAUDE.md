@@ -45,7 +45,8 @@ Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' 
   on move-match" is met for the founder.
 - Tests: 46 pytest tests in `api/tests/` (made-up games only). Scripts: `api/scripts/play_check.py`
   (full games through the API) and `api/scripts/ui_check.py` (full game in a hidden Edge browser, by
-  tapping squares: desktop and 390 px phone both fit; promotion picker checked).
+  tapping squares: desktop and 390 px phone both fit; promotion picker checked; fails if the board moves
+  on screen during the game).
 
 ### Next steps (in order)
 
@@ -138,6 +139,8 @@ Browser check: `api\.venv\Scripts\python scripts/ui_check.py chesscom Gamersweez
   It has no promotion dialog (we built one) and pieces are named like `wP`.
 - The React lint (react-hooks v7) flags `performance.now()` / `Math.random()` in components even inside
   click handlers: put them in small helpers outside the component.
+- `scrollIntoView` scrolls the whole page too, not just the nearest box: it made the board jump after
+  every move. To scroll inside a box, set that box's `scrollTop`.
 - Headless Edge screenshots can't go below ~500 px wide (pages look cut off). For phone checks use
   `scripts/ui_check.py --phone`, which emulates a real 390 px screen.
 

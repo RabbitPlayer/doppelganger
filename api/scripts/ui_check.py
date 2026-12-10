@@ -76,10 +76,12 @@ class Browser:
 
     def tap(self, element_id: str) -> None:
         box = self.js(
-            f"(() => {{ const el = document.getElementById({json.dumps(element_id)}); el.scrollIntoView({{block: 'center'}});"
+            f"(() => {{ const el = document.getElementById({json.dumps(element_id)});"
             " const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()"
         )
         x, y = box
+        height = self.js("window.innerHeight")
+        assert 0 < y < height, f"{element_id} is off the screen (y={y:.0f}): the page moved the board"
         for kind in ("mousePressed", "mouseReleased"):
             self.send("Input.dispatchMouseEvent", type=kind, x=x, y=y, button="left", clickCount=1)
 
@@ -167,6 +169,10 @@ def pick_move(board: chess.Board, rng: random.Random, smart: bool) -> chess.Move
     return rng.choice([move for score, move in scored if score >= best - 0.01])
 
 
+# Where the board's top-left corner is on screen (rounded to whole pixels).
+BOARD_POS = ("(() => { const r = [...document.querySelectorAll('[id^=\"twin-board-square-\"]')]"
+             ".map(e => e.getBoundingClientRect()); return [Math.round(Math.min(...r.map(b => b.left))),"
+             " Math.round(Math.min(...r.map(b => b.top)))]; })()")
 STATUS = "document.querySelector('[aria-live=polite] p')?.textContent ?? ''"
 TWIN_BADGES = "document.querySelectorAll('ol li span.rounded-full').length"
 
@@ -204,6 +210,11 @@ def main() -> None:
         if args.black:
             b.click_button("Black")
         b.click_button("Start game")
+        # Bring the board into view once; after that, the page must not move it (taps don't scroll).
+        b.js(f"window.scrollTo(0, Math.max(0, window.scrollY + {BOARD_POS}[1] - 10))")
+        time.sleep(0.3)
+        start_pos = b.js(BOARD_POS)
+        moved: list[tuple[int, list[float]]] = []
         my_moves = promotions = 0
         while True:
             status = b.wait_for(f"(() => {{ const s = {STATUS}; return s.includes('Your move') || s.includes('Checkmate')"
@@ -223,10 +234,17 @@ def main() -> None:
                 assert b.wait_for(f"!!document.getElementById('{queen}')", 5), "promoted pawn didn't become a queen"
                 promotions += 1
             my_moves += 1
+            pos = b.js(BOARD_POS)
+            if pos != start_pos:
+                moved.append((my_moves, pos))
             if my_moves == 6:
                 b.screenshot(args.out / f"play-{name}-game.png", full_page=not args.phone)
             # Wait for the twin's reply (a new badge) unless our move ended the game.
             b.wait_for(f"{TWIN_BADGES} > {before} || /Checkmate|Draw/.test({STATUS})", 30)
+            time.sleep(0.3)
+            pos = b.js(BOARD_POS)
+            if pos != start_pos:
+                moved.append((my_moves, pos))
 
         badges = b.js("[...document.querySelectorAll('ol li span.rounded-full')].map(s => s.textContent)")
         book = sum(1 for t in badges if t == "from your games")
@@ -234,6 +252,11 @@ def main() -> None:
         print(f"twin moves with a badge: {len(badges)} ({book} from your games, {len(badges) - book} Maia), "
               f"promotions by you: {promotions}")
         b.screenshot(args.out / f"play-{name}-end.png", full_page=not args.phone)
+        if moved:
+            print(f"BOARD MOVED: started at {start_pos}, then {len(moved)} times, e.g. after your move "
+                  f"{moved[0][0]} it was at {moved[0][1]}")
+            raise SystemExit(1)
+        print(f"board stayed at {start_pos} (x, y on screen) after every move")
     finally:
         b.close()
 

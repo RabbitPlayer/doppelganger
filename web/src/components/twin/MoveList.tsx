@@ -14,9 +14,11 @@ export type PlayedMove = {
 
 /** The game so far, two moves per row (White, Black). Twin moves carry their badge. */
 export function MoveList({ moves }: { moves: PlayedMove[] }) {
-  const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest" });
+    // Show the newest move by scrolling only this box. (scrollIntoView would also scroll the page,
+    // which moved the board after every move.)
+    if (box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [moves.length]);
 
   if (moves.length === 0) {
@@ -26,7 +28,7 @@ export function MoveList({ moves }: { moves: PlayedMove[] }) {
   for (let i = 0; i < moves.length; i += 2) rows.push(moves.slice(i, i + 2));
 
   return (
-    <div className="max-h-64 overflow-y-auto rounded-lg bg-white/60 lg:max-h-[22rem]">
+    <div ref={box} className="max-h-64 overflow-y-auto rounded-lg bg-white/60 lg:max-h-[22rem]">
       <ol className="divide-y divide-ink/5 text-sm">
         {rows.map((pair, i) => (
           <li key={i} className="grid grid-cols-[2.25rem_1fr_1fr] items-center gap-x-2 px-3 py-1.5">
@@ -40,7 +42,6 @@ export function MoveList({ moves }: { moves: PlayedMove[] }) {
           </li>
         ))}
       </ol>
-      <div ref={end} />
     </div>
   );
 }
