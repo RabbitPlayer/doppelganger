@@ -10,7 +10,9 @@ Enter a Lichess or Chess.com username and you get:
   the site), and the three things to train first;
 - **your twin**: a bot you can play that opens with *your* moves, taken from your own games, then plays
   like a human at your rating using [Maia-2](https://github.com/CSSLab/maia2) (MIT). Levels: Twin,
-  Twin +100, Twin +200. Every twin move is labelled "from your games" or "Maia".
+  Twin +100, Twin +200. At +100 / +200, Stockfish takes a quick look at Maia-2's top 5 ideas and the twin
+  skips blunders (+100) or mistakes and blunders (+200); Stockfish never picks the move. Every twin move is
+  labelled "from your games" or "Maia".
 
 **How much does the twin play like you?** We hide a player's newest 10% of games, build the twin from
 the rest, and count how often it picks the move they actually played. For the founder's Chess.com account
@@ -41,6 +43,11 @@ py -V:3.12 -m venv .venv
 This installs PyTorch (about 240 MB download). The two Maia-2 model files (280 MB each) download
 into `api/models/maia2/` the first time a twin plays a move.
 
+For the +100 / +200 safety check, download Stockfish (`stockfish-windows-x86-64-universal.zip`, 81 MB) from
+the [official release](https://github.com/official-stockfish/Stockfish/releases) and unzip it into
+`api/engines/`, so the program sits in `api/engines/stockfish/`. Or set `STOCKFISH_PATH`. Without it the
+levels still play, just without the check.
+
 Then, every time:
 
 ```powershell
@@ -66,7 +73,9 @@ or press **Play your twin** on a report.
 From `api/`, with `.venv\Scripts\python`:
 
 - `-m pytest`: unit tests (made-up games; the Maia-2 tests are skipped if the models aren't downloaded).
-- `-m app.twin.evaluate chesscom:Gamersweez --doc ../docs/twin-quality.md`: measure move-match %.
+- `-m app.twin.evaluate chesscom:Gamersweez --levels --doc ../docs/twin-quality.md`: measure move-match %
+  (`--levels`: also +100 / +200 with and without the safety check).
+- `scripts/level_match.py chesscom Gamersweez`: bot-vs-bot games between levels, to see how much stronger they are.
 - `scripts/play_check.py chesscom Gamersweez`: play full games against a twin through the API.
 - `scripts/ui_check.py chesscom Gamersweez --phone --out ../screenshots`: play a full game on the
   website in a hidden Edge browser (backend and website must be running).

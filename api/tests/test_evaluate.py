@@ -1,9 +1,9 @@
 import chess
 import pytest
 
-from app.twin.evaluate import markdown_report, measure, split_games, your_positions
+from app.twin.evaluate import markdown_report, measure, measure_levels, split_games, your_positions
 
-from .fixtures import game
+from .fixtures import FakeJudge, game
 
 
 class AlphabeticalMaia:
@@ -60,6 +60,30 @@ def test_move_match_numbers_by_hand():
     expected_random = 100 * sum(1 / b.legal_moves.count() for b in boards) / 3
     assert result["random_pct"] == pytest.approx(expected_random, abs=0.05)
     assert result["small_sample"] is True
+
+
+def test_levels_with_and_without_the_safety_check():
+    train = [game("e4 e5 Nf3 Nc6", rating=1500, played_at=t) for t in range(9)]
+    hidden = game("e4 e5 Nf3 Nc6 Bb5", rating=1500, played_at=100)
+
+    class Recording(AlphabeticalMaia):
+        asked = set()
+
+        def move_probs_many(self, items, speed):
+            self.asked |= {(a, b) for _, a, b in items}
+            return super().move_probs_many(items, speed)
+
+    maia = Recording()
+    quiet = measure_levels(train + [hidden], maia, FakeJudge())
+    assert maia.asked == {(1600, 1500), (1700, 1500)}  # your rating +100 / +200, against your rating
+    for lv in quiet:
+        # e4 and Nf3 from the book match; after the book Maia's favourite a2a3 isn't Bb5.
+        assert lv["plain_pct"] == lv["checked_pct"] == pytest.approx(66.7)
+        assert (lv["outside_book"], lv["changed"]) == (1, 0)
+
+    # Now a2a3 is a blunder: the check replaces it (with the next likeliest of Maia's top 5).
+    flagged = measure_levels(train + [hidden], AlphabeticalMaia(), FakeJudge({"a2a3": -900}))
+    assert [(lv["level"], lv["changed"], lv["changed_you_played"]) for lv in flagged] == [("plus100", 1, 0), ("plus200", 1, 0)]
 
 
 def test_needs_two_games():

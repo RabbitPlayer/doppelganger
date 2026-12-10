@@ -8,8 +8,11 @@ Compared against:
 - plain Maia-2 at your rating (no opening book): shows what your own games add;
 - a random legal move: the "no skill at all" baseline.
 
+With --levels it also measures Twin +100 / +200 with and without the Stockfish safety check
+(needs Stockfish in api/engines/; takes a few minutes).
+
 Run it for one or more players (from api/):
-    .venv\\Scripts\\python -m app.twin.evaluate chesscom:Gamersweez lichess:imoglosing --doc ../docs/twin-quality.md
+    .venv\\Scripts\\python -m app.twin.evaluate chesscom:Gamersweez lichess:imoglosing --levels --doc ../docs/twin-quality.md
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ import chess
 from ..importers import CACHE_DIR, Game, load_games
 from .book import OpeningBook, build_book
 from .maia import MoveModel, model_type
-from .player import MIN_MAIA_PROB, rating_for
+from .player import GUARD_KIND, LEVEL_NAMES, LEVELS, MIN_MAIA_PROB, MoveJudge, guard, rating_for
 
 HOLDOUT_SHARE = 0.10
 SMALL_SAMPLE = 1000  # fewer of your moves than this: the numbers can move a few points either way
@@ -82,16 +85,7 @@ def measure(games: list[Game], maia: MoveModel) -> dict:
     positions = your_positions(test, train)
     books: dict[str, OpeningBook] = {speed: build_book(train, speed) for speed in {p.speed for p in positions}}
 
-    # Ask Maia about every position at once, grouped by model (blitz / rapid).
-    maia_probs: list[dict[str, float]] = [{} for _ in positions]
-    by_model: dict[str, list[int]] = defaultdict(list)
-    for i, p in enumerate(positions):
-        by_model[model_type(p.speed)].append(i)
-    for kind, indices in by_model.items():
-        speed = "blitz" if kind == "blitz" else "rapid"
-        answers = maia.move_probs_many([(positions[i].fen, positions[i].my_elo, positions[i].opp_elo) for i in indices], speed)
-        for i, probs in zip(indices, answers):
-            maia_probs[i] = probs
+    maia_probs = _ask_maia(maia, positions, lambda p: (p.my_elo, p.opp_elo))
 
     totals: dict[str, float] = defaultdict(float)
     per_speed: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
@@ -148,6 +142,80 @@ def measure(games: list[Game], maia: MoveModel) -> dict:
         ],
         "measured_at": int(time.time()),
     }
+
+
+def _ask_maia(maia: MoveModel, positions: list[Position], elos) -> list[dict[str, float]]:
+    """Maia's probabilities for every position at once, grouped by model (blitz / rapid).
+    `elos(position)` gives (rating Maia plays at, opponent's rating)."""
+    answers: list[dict[str, float]] = [{} for _ in positions]
+    by_model: dict[str, list[int]] = defaultdict(list)
+    for i, p in enumerate(positions):
+        by_model[model_type(p.speed)].append(i)
+    for kind, indices in by_model.items():
+        speed = "blitz" if kind == "blitz" else "rapid"
+        results = maia.move_probs_many([(positions[i].fen, *elos(positions[i])) for i in indices], speed)
+        for i, probs in zip(indices, results):
+            answers[i] = probs
+    return answers
+
+
+class _RememberingJudge:
+    """Asks the real judge once per position and set of moves (+100 and +200 often check the same)."""
+
+    def __init__(self, judge: MoveJudge):
+        self.judge = judge
+        self.answers: dict[tuple, dict[str, int] | None] = {}
+
+    def score_moves(self, fen: str, moves: list[str], depth: int) -> dict[str, int] | None:
+        key = (fen, tuple(sorted(moves)), depth)
+        if key not in self.answers:
+            self.answers[key] = self.judge.score_moves(fen, moves, depth)
+        return self.answers[key]
+
+
+def measure_levels(games: list[Game], maia: MoveModel, judge: MoveJudge) -> list[dict]:
+    """Move-match for Twin +100 / +200 on the same hidden games, without and with the safety check.
+    Each level's pick: your most-played move in the book, else Maia-2's top move at your rating +100/+200;
+    with the check, Maia's likeliest move that passes it."""
+    train, test = split_games(games)
+    positions = your_positions(test, train)
+    books = {speed: build_book(train, speed) for speed in {p.speed for p in positions}}
+    remembering = _RememberingJudge(judge)
+    rows = []
+    for level in ("plus100", "plus200"):
+        plus = LEVELS[level]
+        answers = _ask_maia(maia, positions, lambda p: (p.my_elo + plus, p.my_elo))
+        totals: dict[str, int] = defaultdict(int)
+        for p, probs in zip(positions, answers):
+            counts = books[p.speed].moves(p.board)
+            if counts:
+                pick = counts.most_common(1)[0][0]
+                totals["plain"] += pick == p.actual
+                totals["checked"] += pick == p.actual
+                continue
+            totals["outside"] += 1
+            maia_top = max(probs, key=probs.get)
+            result = guard(p.board, probs, level, remembering)
+            safe_top = max(result[0], key=result[0].get) if result else maia_top
+            totals["plain"] += maia_top == p.actual
+            totals["checked"] += safe_top == p.actual
+            totals["changed"] += safe_top != maia_top
+            totals["changed_you_played"] += safe_top != maia_top and maia_top == p.actual
+        n = len(positions)
+        rows.append(
+            {
+                "level": level,
+                "name": LEVEL_NAMES[level],
+                "skips": GUARD_KIND[level],
+                "plain_pct": _pct(totals["plain"], n),
+                "checked_pct": _pct(totals["checked"], n),
+                "outside_book": totals["outside"],
+                "changed": totals["changed"],
+                "changed_pct": _pct(totals["changed"], totals["outside"]),
+                "changed_you_played": totals["changed_you_played"],
+            }
+        )
+    return rows
 
 
 def _day(t: int) -> str:
@@ -223,6 +291,23 @@ def markdown_report(results: list[tuple[str, str, dict]]) -> str:
         if r["small_sample"]:
             lines.append(f"- Small sample (under {SMALL_SAMPLE} moves): these numbers can move a few points either way.")
         lines.append("")
+        if r.get("levels"):
+            lines += [
+                "| Level | Matches your move, no safety check | With the safety check | Moves the check changed |",
+                "| --- | --- | --- | --- |",
+            ]
+            for lv in r["levels"]:
+                lines.append(
+                    f"| {lv['name']} (skips {lv['skips']}) | {lv['plain_pct']}% | {lv['checked_pct']}% | "
+                    f"{lv['changed']} of {lv['outside_book']} moves after the book ({lv['changed_pct']}%) |"
+                )
+            lines += [
+                "",
+                "Matching stays about the same at every level: Maia-2's rating setting changes its favourite move only a",
+                "little. The safety check (Stockfish looks at Maia-2's top 5 ideas and the level skips the ones that lose",
+                "too much) changes only a few moves, so the stronger twins still play like the player; Twin is never checked.",
+                "",
+            ]
     when = datetime.now(timezone.utc)
     lines.append(f"_Measured {when:%b} {when.day}, {when.year} with `python -m app.twin.evaluate`._")
     return "\n".join(lines) + "\n"
@@ -232,8 +317,21 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("players", nargs="+", help="platform:username, e.g. chesscom:Gamersweez")
     parser.add_argument("--doc", type=Path, help="write a markdown report to this file")
+    parser.add_argument("--levels", action="store_true", help="also measure +100 / +200 with and without the safety check")
     args = parser.parse_args()
 
+    from .judge import shared_judge
+
+    judge = shared_judge()
+    if args.levels and not judge.available:
+        parser.error("--levels needs Stockfish in api/engines/stockfish/ (or STOCKFISH_PATH)")
+    try:
+        _run(args, judge)
+    finally:
+        judge.close()  # a running engine keeps Python from exiting
+
+
+def _run(args, judge) -> None:
     from .maia import shared_maia
 
     results = []
@@ -249,6 +347,16 @@ def main() -> None:
             f"as it plays {result['twin_sampled_pct']}% | in book {result['book_share_pct']}% "
             f"(Twin {result['book_twin_pct']}% vs Maia {result['book_maia_pct']}%) | {time.perf_counter() - start:.0f}s"
         )
+        if args.levels:
+            start = time.perf_counter()
+            result["levels"] = measure_levels(load_games(platform, username), shared_maia(), judge)
+            for lv in result["levels"]:
+                print(
+                    f"  {lv['name']}: {lv['plain_pct']}% without the check, {lv['checked_pct']}% with it; "
+                    f"check changed {lv['changed']} of {lv['outside_book']} moves after the book "
+                    f"({lv['changed_you_played']} of them were the move you played)"
+                )
+            print(f"  levels measured in {time.perf_counter() - start:.0f}s")
     if args.doc:
         args.doc.write_text(markdown_report(results), encoding="utf-8")
         print(f"Wrote {args.doc}")

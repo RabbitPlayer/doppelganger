@@ -320,7 +320,9 @@ export function TwinGame({ info }: { info: TwinInfo }) {
         <section>
           <h2 className="font-display text-xl font-bold">Level</h2>
           <p className="text-sm text-ink/80">
-            Twin plays at your rating. +100 and +200 are stronger versions of you: same openings, stronger moves.
+            {info.safety_check
+              ? "Twin plays at your rating, mistakes included. +100 and +200 open like you, then play like a stronger player, and a quick safety check by a chess engine stops them from playing blunders (+100) or mistakes and blunders (+200)."
+              : "Twin plays at your rating. +100 and +200 are stronger versions of you: same openings, stronger moves."}
           </p>
           <Choices
             value={level}
@@ -330,8 +332,9 @@ export function TwinGame({ info }: { info: TwinInfo }) {
           {levelInfo.same_as && (
             <p className="mt-2 text-sm text-ink/80">
               Maia-2 groups all players {levelInfo.maia_group === "2000+" ? "rated 2000 and up" : "rated under 1100"}{" "}
-              together, so this level plays the same as{" "}
-              {speedInfo.levels.find((l) => l.key === levelInfo.same_as)?.name}.
+              together, so this level picks moves like{" "}
+              {speedInfo.levels.find((l) => l.key === levelInfo.same_as)?.name}
+              {info.safety_check ? ": only its safety check makes it stronger." : "."}
             </p>
           )}
         </section>

@@ -25,6 +25,15 @@ where it was the player's move. This is the main quality number from PLAN.md.
 - Bullet: 1603 moves, Twin 55.3%, Maia-2 50.1%, random 4.6%.
 - Blitz: 525 moves, Twin 53.9%, Maia-2 49.1%, random 4.5%.
 
+| Level | Matches your move, no safety check | With the safety check | Moves the check changed |
+| --- | --- | --- | --- |
+| Twin +100 (skips blunders) | 55.3% | 55.5% | 105 of 1878 moves after the book (5.6%) |
+| Twin +200 (skips mistakes or blunders) | 55.6% | 55.5% | 160 of 1878 moves after the book (8.5%) |
+
+Matching stays about the same at every level: Maia-2's rating setting changes its favourite move only a
+little. The safety check (Stockfish looks at Maia-2's top 5 ideas and the level skips the ones that lose
+too much) changes only a few moves, so the stronger twins still play like the player; Twin is never checked.
+
 ### imoglosing (Lichess)
 
 - 104 games: learned from the older 94, tested on the newest 10 (Dec 9, 2026 to Dec 9, 2026), 318 of the player's moves.
@@ -32,4 +41,31 @@ where it was the player's move. This is the main quality number from PLAN.md.
 - Blitz: 318 moves, Twin 58.8%, Maia-2 52.8%, random 5.1%.
 - Small sample (under 1000 moves): these numbers can move a few points either way.
 
+| Level | Matches your move, no safety check | With the safety check | Moves the check changed |
+| --- | --- | --- | --- |
+| Twin +100 (skips blunders) | 56.3% | 54.7% | 10 of 282 moves after the book (3.5%) |
+| Twin +200 (skips mistakes or blunders) | 56.3% | 54.7% | 21 of 282 moves after the book (7.4%) |
+
+Matching stays about the same at every level: Maia-2's rating setting changes its favourite move only a
+little. The safety check (Stockfish looks at Maia-2's top 5 ideas and the level skips the ones that lose
+too much) changes only a few moves, so the stronger twins still play like the player; Twin is never checked.
+
 _Measured Dec 10, 2026 with `python -m app.twin.evaluate`._
+
+## Strength: the levels against each other
+
+Move-match shows the levels still play like the player; this shows they are stronger. Bot against bot,
+Gamersweez's bullet twin (rating 1593), 30 games per pairing, colours swapped each game
+(`scripts/level_match.py`, wins–draws–losses for the first-named side):
+
+| Pairing | Result | Score |
+| --- | --- | --- |
+| Twin +200 *without* the safety check vs Twin | 7–6–17 | 33% |
+| Twin +200 with the check vs Twin +200 without it | 24–6–0 | 90% |
+| Twin +100 with the check vs Twin | 25–4–1 | 90% |
+| Twin +200 with the check vs Twin +100 with the check | 17–8–5 | 70% |
+| Twin +200 with the check vs Twin | 28–2–0 | 97% |
+
+Without the check, +200 was no stronger than Twin (asking Maia-2 for a higher rating barely changes how
+strong it plays). With it, the order is right: Twin < +100 < +200. Bots punish blunders every time, so
+the gaps against a human will be smaller than these scores suggest.

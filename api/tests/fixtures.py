@@ -60,3 +60,16 @@ class FakeMaia:
 
     def move_probs_many(self, items: list[tuple[str, int, int]], speed: str) -> list[dict[str, float]]:
         return [self.move_probs(fen, a, b, speed) for fen, a, b in items]
+
+
+class FakeJudge:
+    """Stands in for Stockfish in tests: fixed scores (centipawns for the side to move), and remembers
+    which moves it was asked about. Moves without a score count as 0 (an equal position)."""
+
+    def __init__(self, scores: dict[str, int] | None = None):
+        self.scores = scores or {}
+        self.calls: list[list[str]] = []
+
+    def score_moves(self, fen: str, moves: list[str], depth: int) -> dict[str, int] | None:
+        self.calls.append(list(moves))
+        return {m: self.scores.get(m, 0) for m in moves}

@@ -6,7 +6,7 @@ from app import main
 from app.importers import PlayerNotFound
 from app.twin.service import TwinService
 
-from .fixtures import FakeMaia, game
+from .fixtures import FakeJudge, FakeMaia, game
 
 GAMES = (
     [game("e4 e5 Nf3 Nc6", speed="blitz", rating=1650, played_at=100 + i) for i in range(25)]
@@ -39,6 +39,25 @@ def test_twin_info_lists_time_controls_ratings_and_levels(client):
     assert speeds["blitz"]["rating"] == 1650 and speeds["blitz"]["model"] == "blitz"
     assert speeds["rapid"]["book_uses_all_games"] is True  # only 3 rapid games
     assert [lv["elo"] for lv in speeds["blitz"]["levels"]] == [1650, 1750, 1850]
+    assert info["safety_check"] is False  # no engine in this test
+
+
+def test_plus200_skips_a_blunder_and_says_so(monkeypatch, tmp_path):
+    import app.twin.evaluate as evaluate
+
+    monkeypatch.setattr(evaluate, "CACHE_DIR", tmp_path)
+    maia = FakeMaia({"e7e5": 0.5, "d7d5": 0.3, "g8f6": 0.2})
+    judge = FakeJudge({"e7e5": -900})
+    service = TwinService(load_games=fake_load, maia=maia, background=False, judge=judge)
+    monkeypatch.setattr(main, "twin_service", service)
+    client = TestClient(main.app)
+    assert client.get("/twin/lichess/tester").json()["safety_check"] is True
+    body = {"speed": "blitz", "level": "plus200", "moves": ["a2a3", "h7h6", "h2h3"]}
+    replies = [client.post("/twin/lichess/tester/move", json=body).json() for _ in range(20)]
+    assert {r["uci"] for r in replies} <= {"d7d5", "g8f6"}
+    assert all(r["skipped"] == 1 and "Safety check" in r["detail"] for r in replies)
+    twin = client.post("/twin/lichess/tester/move", json={**body, "level": "twin"}).json()
+    assert twin["skipped"] == 0  # Twin is never checked
 
 
 def test_first_move_as_white_comes_from_your_games(client):

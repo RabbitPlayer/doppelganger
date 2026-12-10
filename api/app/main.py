@@ -6,6 +6,7 @@ Then open http://localhost:8000/docs to try it in the browser.
 
 import os
 import threading
+from contextlib import asynccontextmanager
 from dataclasses import asdict
 
 from fastapi import FastAPI, HTTPException
@@ -14,10 +15,20 @@ from pydantic import BaseModel, Field
 
 from .importers import PlayerNotFound, SiteError, load_games
 from .report import build_report
+from .twin.judge import shared_judge
 from .twin.maia import shared_maia
 from .twin.service import BadMove, TwinService
 
-app = FastAPI(title="Doppelganger API")
+judge = shared_judge()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    judge.close()  # stop Stockfish when the server stops
+
+
+app = FastAPI(title="Doppelganger API", lifespan=lifespan)
 
 # Allow the website (running on another address) to call this server.
 app.add_middleware(
@@ -36,7 +47,7 @@ def _load_games(platform: str, username: str):
         return load_games(platform, username)
 
 
-twin_service = TwinService(load_games=_load_games, maia=shared_maia())
+twin_service = TwinService(load_games=_load_games, maia=shared_maia(), judge=judge if judge.available else None)
 
 
 def _check_platform(platform: str) -> None:

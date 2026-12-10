@@ -15,7 +15,7 @@ from ..report import SPEED_ORDER
 from .book import MIN_SPEED_GAMES
 from .evaluate import measure, save_quality, saved_quality
 from .maia import MoveModel, model_type
-from .player import LEVELS, Choice, GameOver, Twin, choose_move, level_info, make_twin
+from .player import LEVELS, Choice, GameOver, MoveJudge, Twin, choose_move, level_info, make_twin
 
 REFRESH_SECONDS = 60 * 60  # opening the play page rebuilds a twin older than this (new games)
 MAX_TWINS = 50  # players kept in memory
@@ -27,9 +27,16 @@ class BadMove(ValueError):
 
 
 class TwinService:
-    def __init__(self, load_games: Callable[[str, str], list[Game]], maia: MoveModel, background: bool = True):
+    def __init__(
+        self,
+        load_games: Callable[[str, str], list[Game]],
+        maia: MoveModel,
+        background: bool = True,
+        judge: MoveJudge | None = None,
+    ):
         self.load_games = load_games
         self.maia = maia
+        self.judge = judge  # Stockfish safety check for +100 / +200; None = no check
         self.background = background  # tests run the quality check right away instead of in a thread
         self._players: OrderedDict[tuple[str, str], tuple[float, list[Game], dict[str, Twin]]] = OrderedDict()
         self._lock = threading.Lock()
@@ -80,6 +87,7 @@ class TwinService:
             "min_speed_games": MIN_SPEED_GAMES,
             "speeds": speeds,
             "default_speed": default,
+            "safety_check": self.judge is not None,  # +100 / +200 skip blunders (needs Stockfish)
             "quality": self.quality(platform, username),
         }
 
@@ -153,6 +161,6 @@ class TwinService:
         if speed not in twins:
             raise BadMove(f"No {speed} games for this player.")
         try:
-            return choose_move(board, twins[speed], level, self.maia, rng or random.Random())
+            return choose_move(board, twins[speed], level, self.maia, rng or random.Random(), judge=self.judge)
         except GameOver as exc:
             raise BadMove(str(exc)) from exc

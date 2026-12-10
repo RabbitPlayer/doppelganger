@@ -48,6 +48,17 @@ Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' 
   tapping squares: desktop and 390 px phone both fit; promotion picker checked; fails if the board moves
   on screen during the game).
 
+### Done in session 3 (2026-12-10): founder's test feedback
+
+- Bug fixed: the page scrolled after every move (the move list used `scrollIntoView`). `ui_check.py` now fails
+  if the board moves on screen.
+- **Safety check for +100 / +200** (`api/app/twin/judge.py`, `guard()` in `player.py`): Stockfish 19 (depth 10)
+  scores Maia-2's top 5 ideas; +100 skips blunders, +200 skips mistakes and blunders; Maia's probabilities
+  still pick among the rest. Twin is never checked. Book moves aren't checked. Bot matches (Gamersweez
+  bullet, 30 games each): old +200 *lost* to Twin 7–6–17 (Maia-2's rating setting barely changes strength,
+  which is why the founder beat +200 easily); checked +200 beat Twin 28–2–0, +100 beat Twin 25–4–1, +200
+  beat +100 17–8–5. Move-match barely moved (Gamersweez +200: 55.6% → 55.5%; Twin unchanged at 54.9%).
+
 ### Next steps (in order)
 
 1. **Founder tests with friends**: the Style Report *and* the twin (play a game each). Note what is
@@ -62,8 +73,9 @@ Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' 
      against people, add a "don't stalemate when winning" check (a rule, not an engine picking moves).
 3. **Live demo** (PLAN.md: from week 3): deploy `web/` to Vercel and `api/` to Railway / Fly.io /
    Modal on free tiers, set `SITE_URL` and `API_URL`. Needs the founder's accounts on those
-   services, so ask first. The API now needs PyTorch (~1 GB RAM) and the two Maia-2 model files
-   (560 MB, downloaded on first use): many free tiers are too small; Modal is the likely fit.
+   services, so ask first. The API now needs PyTorch (~1 GB RAM), the two Maia-2 model files
+   (560 MB, downloaded on first use) and a Linux Stockfish build: many free tiers are too small; Modal is
+   the likely fit.
    **At the live demo, make the GitHub repo public**, but only after checking the code and the whole
    git history for secrets, and after adding a screenshot and the live link to the README.
 4. **Next feature: post-game "where your better twin differed"** (MVP item 4): after a game, the 3
@@ -84,7 +96,7 @@ Remaining MVP checklist (one at a time, in order):
 | Web app | Next.js (React, TypeScript) in `web/` |
 | Chessboard UI | react-chessboard + chess.js (do NOT use chessground, it is GPL-3) |
 | Backend + AI | Python **3.12**, FastAPI, python-chess 1.11, maia2 0.11 + torch 2.8 (CPU) in `api/` |
-| Judge engine | Stockfish, server side only |
+| Judge engine | Stockfish 19, server side only (`api/engines/`, git-ignored); judges +100/+200 candidates |
 | Game import | Lichess API, Chess.com PubAPI |
 | Database + login | Supabase (later) |
 | Hosting | Vercel (web) + Modal / Railway / Fly.io (Python) |
@@ -119,6 +131,9 @@ Website: `npm run dev` (from `web/`). The website reads the backend address from
 (default `http://127.0.0.1:8000`).
 Tests: `api\.venv\Scripts\python -m pytest` (from `api/`). Move-match report:
 `api\.venv\Scripts\python -m app.twin.evaluate chesscom:Gamersweez lichess:imoglosing --doc ../docs/twin-quality.md`.
+Level strength (bot vs bot): `api\.venv\Scripts\python scripts/level_match.py chesscom Gamersweez --games 30`
+(`--compare ladder` for +100 vs Twin and +200 vs +100). Add `--levels` to the move-match command to measure
++100 / +200 with and without the safety check (needs Stockfish, ~4 min).
 Browser check: `api\.venv\Scripts\python scripts/ui_check.py chesscom Gamersweez --phone --out <folder>`
 (backend + website running; `--black` to play Black, `--smart` for a test player that reaches promotions).
 
@@ -139,6 +154,12 @@ Browser check: `api\.venv\Scripts\python scripts/ui_check.py chesscom Gamersweez
   It has no promotion dialog (we built one) and pieces are named like `wP`.
 - The React lint (react-hooks v7) flags `performance.now()` / `Math.random()` in components even inside
   click handlers: put them in small helpers outside the component.
+- python-chess runs Stockfish on a non-daemon thread: a judge that isn't `.close()`d keeps Python from
+  exiting (tests and scripts hang at the end). The server closes it on shutdown (FastAPI lifespan).
+  On Windows, start the engine with an absolute path.
+- Stockfish: official `stockfish-windows-x86-64-universal.zip` from the sf_19 GitHub release (81 MB,
+  SHA-256 `3c8bf1f9…48a7`), unzipped into `api/engines/` (gives `api/engines/stockfish/*.exe`). Or set
+  `STOCKFISH_PATH`. Without it, +100 / +200 still play, unchecked.
 - `scrollIntoView` scrolls the whole page too, not just the nearest box: it made the board jump after
   every move. To scroll inside a box, set that box's `scrollTop`.
 - Headless Edge screenshots can't go below ~500 px wide (pages look cut off). For phone checks use
@@ -180,3 +201,8 @@ Browser check: `api\.venv\Scripts\python scripts/ui_check.py chesscom Gamersweez
 - 2026-12-10: Move-match: newest 10% of games hidden, twin built from the rest; top-1 match for Twin,
   plain Maia-2 and random (exact 1/legal moves); also "as it plays" (sampled) and the inside-book split.
   Results cached a day in `api/cache/quality-*.json`.
+- 2026-12-10: Safety check for +100 / +200 (founder's request after beating +200 easily). Stockfish judges
+  Maia-2's top 5 candidates at depth 10 (~0.1 s); a candidate is skipped if it drops winning chances
+  (Lichess formula) vs the best candidate by 15+ points (+100, "blunder") or 10+ points (+200, "mistake").
+  The twin samples the rest by Maia probability (if only <2% moves pass, the likeliest of them). Twin
+  stays pure; book moves unchecked. The move detail says how many ideas the check skipped.

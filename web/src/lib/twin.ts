@@ -48,6 +48,7 @@ export type TwinInfo = {
   min_speed_games: number;
   speeds: SpeedInfo[];
   default_speed: string;
+  safety_check: boolean; // +100 / +200 skip blunders (Stockfish on the server)
   quality: Quality;
 };
 
@@ -59,6 +60,7 @@ export type TwinMove = {
   times_played: number | null;
   times_total: number | null;
   probability: number | null;
+  skipped: number; // +100 / +200: Maia ideas the safety check ruled out
 };
 
 export type TwinInfoResult = { ok: true; info: TwinInfo } | { ok: false; status: number; message: string };

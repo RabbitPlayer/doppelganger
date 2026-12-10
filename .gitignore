@@ -20,3 +20,5 @@ Thumbs.db
 cache/
 # Maia-2 model files (downloaded on first use, hundreds of MB)
 api/models/
+# Stockfish engine (GPL-3, server only), downloaded from the official release
+api/engines/
