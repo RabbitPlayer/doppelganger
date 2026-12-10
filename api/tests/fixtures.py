@@ -42,3 +42,21 @@ def game(
         opening=opening,
         moves=sans,
     )
+
+
+class FakeMaia:
+    """Stands in for Maia-2 in tests: same answers every time, and remembers what it was asked."""
+
+    def __init__(self, probs: dict[str, float] | None = None):
+        self.probs = probs  # fixed answer; None = every legal move equally likely
+        self.calls: list[tuple[str, int, int, str]] = []
+
+    def move_probs(self, fen: str, elo_self: int, elo_oppo: int, speed: str) -> dict[str, float]:
+        self.calls.append((fen, elo_self, elo_oppo, speed))
+        if self.probs is not None:
+            return dict(self.probs)
+        legal = [m.uci() for m in chess.Board(fen).legal_moves]
+        return {m: 1 / len(legal) for m in legal}
+
+    def move_probs_many(self, items: list[tuple[str, int, int]], speed: str) -> list[dict[str, float]]:
+        return [self.move_probs(fen, a, b, speed) for fen, a, b in items]

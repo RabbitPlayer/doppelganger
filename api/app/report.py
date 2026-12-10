@@ -401,14 +401,20 @@ def style_summary(report: dict) -> list[str]:
 # ---------------------------------------------------------------- whole report
 
 
+def current_ratings(games: list[Game]) -> dict[str, int]:
+    """The player's rating now in each time control: the one from their newest rated game."""
+    ratings: dict[str, int] = {}
+    for g in sorted(games, key=lambda g: g.played_at, reverse=True):
+        if g.rated and g.my_rating and g.speed not in ratings:
+            ratings[g.speed] = g.my_rating
+    return ratings
+
+
 def build_report(platform: str, username: str, games: list[Game]) -> dict:
     if not games:
         return {"player": {"username": username, "platform": platform}, "empty": True}
 
-    ratings = {}
-    for g in games:  # newest first, so the first rating we see per speed is the current one
-        if g.rated and g.my_rating and g.speed not in ratings:
-            ratings[g.speed] = g.my_rating
+    ratings = current_ratings(games)
 
     display_name = username
     profile_url = (
