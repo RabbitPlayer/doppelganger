@@ -13,6 +13,7 @@ import argparse
 import base64
 import json
 import random
+import socket
 import subprocess
 import tempfile
 import time
@@ -23,20 +24,26 @@ import chess
 from websockets.sync.client import connect
 
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-PORT = 9333
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
 
 
 class Browser:
     def __init__(self, exe: str):
-        self.profile = tempfile.TemporaryDirectory()
+        self.profile = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        port = free_port()
         self.proc = subprocess.Popen(
-            [exe, "--headless=new", f"--remote-debugging-port={PORT}", f"--user-data-dir={self.profile.name}",
+            [exe, "--headless=new", f"--remote-debugging-port={port}", f"--user-data-dir={self.profile.name}",
              "--no-first-run", "--disable-gpu", "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         for _ in range(50):
             try:
-                pages = json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/list"))
+                pages = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list"))
                 page = next(p for p in pages if p["type"] == "page")
                 break
             except Exception:
@@ -110,6 +117,56 @@ def read_board(b: Browser, you: chess.Color) -> chess.Board:
     return board
 
 
+PIECE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
+
+
+def material(board: chess.Board) -> float:
+    """Score for the side to move: material, plus a bonus for pawns close to promoting."""
+    if not any(board.generate_legal_moves()):
+        return -1000 if board.is_check() else 0
+    score = 0.0
+    for square, piece in board.piece_map().items():
+        value = PIECE_VALUES[piece.piece_type]
+        if piece.piece_type == chess.PAWN:
+            steps = chess.square_rank(square) - 1 if piece.color == chess.WHITE else 6 - chess.square_rank(square)
+            value += 0.05 * steps * steps
+        score += value if piece.color == board.turn else -value
+    return score
+
+
+def search(board: chess.Board, depth: int, alpha: float, beta: float) -> float:
+    if depth == 0:
+        return material(board)
+    moves = sorted(board.legal_moves, key=lambda m: not (board.is_capture(m) or m.promotion))
+    if not moves:
+        return -1000 if board.is_check() else 0
+    best = -float("inf")
+    for move in moves:
+        board.push(move)
+        score = -search(board, depth - 1, -beta, -alpha)
+        board.pop()
+        best = max(best, score)
+        alpha = max(alpha, score)
+        if alpha >= beta:
+            break
+    return best
+
+
+def pick_move(board: chess.Board, rng: random.Random, smart: bool) -> chess.Move:
+    """A random legal move, or with smart=True a small three-move-deep search (material, and it likes
+    pushing pawns) so games reach a promotion more often. This only drives the test, never the twin."""
+    moves = list(board.legal_moves)
+    if not smart:
+        return rng.choice(moves)
+    scored = []
+    for move in moves:
+        board.push(move)
+        scored.append((-search(board, 2, -float("inf"), float("inf")), move))
+        board.pop()
+    best = max(score for score, _ in scored)
+    return rng.choice([move for score, move in scored if score >= best - 0.01])
+
+
 STATUS = "document.querySelector('[aria-live=polite] p')?.textContent ?? ''"
 TWIN_BADGES = "document.querySelectorAll('ol li span.rounded-full').length"
 
@@ -124,6 +181,8 @@ def main() -> None:
     parser.add_argument("--browser", default=EDGE)
     parser.add_argument("--out", type=Path, default=Path("."))
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--smart", action="store_true",
+                        help="your side looks three moves ahead and likes pushing pawns (to reach a promotion)")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     rng = random.Random(args.seed)
@@ -153,13 +212,15 @@ def main() -> None:
                 break
             time.sleep(0.3)  # let the twin's move finish animating
             board = read_board(b, you)
-            move = rng.choice(list(board.legal_moves))
+            move = pick_move(board, rng, args.smart)
             before = b.js(TWIN_BADGES)
             b.tap(f"twin-board-square-{chess.square_name(move.from_square)}")
             b.tap(f"twin-board-square-{chess.square_name(move.to_square)}")
             if move.promotion:
                 b.wait_for("[...document.querySelectorAll('button')].some(b => b.textContent.includes('Queen'))", 5)
                 b.js("[...document.querySelectorAll('button')].find(b => b.textContent.includes('Queen')).click()")
+                queen = f"twin-board-piece-{'w' if you == chess.WHITE else 'b'}Q-{chess.square_name(move.to_square)}"
+                assert b.wait_for(f"!!document.getElementById('{queen}')", 5), "promoted pawn didn't become a queen"
                 promotions += 1
             my_moves += 1
             if my_moves == 6:

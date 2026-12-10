@@ -44,7 +44,8 @@ Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' 
   moves, small sample): Twin 58.8%, Maia-2 52.8%, random 5.1%. PLAN.md gate "twin beats base Maia
   on move-match" is met for the founder.
 - Tests: 46 pytest tests in `api/tests/` (made-up games only). Scripts: `api/scripts/play_check.py`
-  (full games through the API) and `api/scripts/ui_check.py` (full game in a hidden Edge browser).
+  (full games through the API) and `api/scripts/ui_check.py` (full game in a hidden Edge browser, by
+  tapping squares: desktop and 390 px phone both fit; promotion picker checked).
 
 ### Next steps (in order)
 
@@ -55,8 +56,9 @@ Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' 
      group for under 1100 and one for 2000+). The page explains it; a real fix needs another approach.
    - Chess.com ratings run lower than Lichess ratings (Maia-2 learned from Lichess), so a Chess.com twin
      may play a bit weaker than its owner. Could test rating offsets with `evaluate.py`.
-   - Against random moves the twin sometimes stalemates instead of mating (sampling); watch real games.
-   - The promotion picker hasn't been tested in a real browser yet (random test games never promoted).
+   - Against random moves the twin sometimes stalemates instead of mating (sampling): 3 of 18 API games,
+     and 2 of 4 browser games against a pawn-pushing test player. Watch real games; if it shows up
+     against people, add a "don't stalemate when winning" check (a rule, not an engine picking moves).
 3. **Live demo** (PLAN.md: from week 3): deploy `web/` to Vercel and `api/` to Railway / Fly.io /
    Modal on free tiers, set `SITE_URL` and `API_URL`. Needs the founder's accounts on those
    services, so ask first. The API now needs PyTorch (~1 GB RAM) and the two Maia-2 model files
@@ -117,7 +119,7 @@ Website: `npm run dev` (from `web/`). The website reads the backend address from
 Tests: `api\.venv\Scripts\python -m pytest` (from `api/`). Move-match report:
 `api\.venv\Scripts\python -m app.twin.evaluate chesscom:Gamersweez lichess:imoglosing --doc ../docs/twin-quality.md`.
 Browser check: `api\.venv\Scripts\python scripts/ui_check.py chesscom Gamersweez --phone --out <folder>`
-(backend + website running).
+(backend + website running; `--black` to play Black, `--smart` for a test player that reaches promotions).
 
 ## Gotchas
 
