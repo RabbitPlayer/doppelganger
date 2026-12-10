@@ -1,0 +1,46 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+import { SourceBadge } from "./SourceBadge";
+
+export type PlayedMove = {
+  san: string;
+  uci: string;
+  by: "you" | "twin";
+  source?: "book" | "maia";
+  detail?: string;
+};
+
+/** The game so far, two moves per row (White, Black). Twin moves carry their badge. */
+export function MoveList({ moves }: { moves: PlayedMove[] }) {
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [moves.length]);
+
+  if (moves.length === 0) {
+    return <p className="text-sm text-muted">No moves yet.</p>;
+  }
+  const rows: PlayedMove[][] = [];
+  for (let i = 0; i < moves.length; i += 2) rows.push(moves.slice(i, i + 2));
+
+  return (
+    <div className="max-h-64 overflow-y-auto rounded-lg bg-white/60 lg:max-h-[22rem]">
+      <ol className="divide-y divide-ink/5 text-sm">
+        {rows.map((pair, i) => (
+          <li key={i} className="grid grid-cols-[2.25rem_1fr_1fr] items-center gap-x-2 px-3 py-1.5">
+            <span className="text-muted">{i + 1}.</span>
+            {pair.map((move, j) => (
+              <span key={j} className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <span className="font-semibold">{move.san}</span>
+                {move.by === "twin" && move.source && <SourceBadge source={move.source} detail={move.detail} />}
+              </span>
+            ))}
+          </li>
+        ))}
+      </ol>
+      <div ref={end} />
+    </div>
+  );
+}

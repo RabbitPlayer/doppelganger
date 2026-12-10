@@ -246,6 +246,22 @@ function StyleReport({ report, card }: { report: Report; card: string | null }) 
         </section>
       )}
 
+      <section className="mt-14 flex flex-col gap-5 rounded-2xl border-2 border-ink p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="max-w-xl">
+          <h2 className="font-display text-2xl font-bold">Play your twin</h2>
+          <p className="mt-1 text-ink/80">
+            A bot that plays your openings, move for move, then plays like a human at your rating. Beat it, then try
+            the +100 and +200 versions of yourself.
+          </p>
+        </div>
+        <Link
+          href={`/play/${player.platform}/${encodeURIComponent(player.username)}`}
+          className="shrink-0 self-start rounded-lg bg-ink px-6 py-3 font-semibold text-paper hover:bg-ink/90 sm:self-center"
+        >
+          Play your twin
+        </Link>
+      </section>
+
       <ShareCard
         reportPath={reportPath}
         ratings={report.ratings}

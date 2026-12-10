@@ -64,7 +64,8 @@ export type Report = {
 
 export type ReportResult = { ok: true; report: Report } | { ok: false; status: number; message: string };
 
-const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
+/** Where the Python backend runs (server side only). */
+export const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
 
 export async function fetchReport(platform: Platform, username: string): Promise<ReportResult> {
   let response: Response;
