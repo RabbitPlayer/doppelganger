@@ -104,10 +104,15 @@ def openings_section(games: list[Game]) -> dict:
         rows.sort(key=lambda r: r["games"], reverse=True)
         return rows[:top]
 
+    # Rows from a single game are hidden everywhere: one game says nothing about a player's openings.
     return {
-        "white_first_move": grouped(white, lambda g: "1." + _first_move(g, 0) if g.moves else "", 4),
-        "black_vs_e4": grouped([g for g in black if _first_move(g, 0) == "e4"], lambda g: "1..." + _first_move(g, 1), 4),
-        "black_vs_d4": grouped([g for g in black if _first_move(g, 0) == "d4"], lambda g: "1..." + _first_move(g, 1), 4),
+        "white_first_move": grouped(white, lambda g: "1." + _first_move(g, 0) if g.moves else "", 4, min_games=2),
+        "black_vs_e4": grouped(
+            [g for g in black if _first_move(g, 0) == "e4"], lambda g: "1..." + _first_move(g, 1), 4, min_games=2
+        ),
+        "black_vs_d4": grouped(
+            [g for g in black if _first_move(g, 0) == "d4"], lambda g: "1..." + _first_move(g, 1), 4, min_games=2
+        ),
         "as_white": grouped(white, lambda g: opening_family(g.opening), 6, min_games=2),
         "as_black": grouped(black, lambda g: opening_family(g.opening), 6, min_games=2),
     }

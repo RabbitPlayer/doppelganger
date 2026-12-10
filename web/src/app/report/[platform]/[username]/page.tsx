@@ -286,7 +286,7 @@ function StyleReport({ report, card }: { report: Report; card: string | null }) 
           <SubHeading explain="The very first move you play with white, and how you score after it.">
             Your first move
           </SubHeading>
-          <ScoreList buckets={openings.white_first_move} />
+          <ScoreList buckets={openings.white_first_move} empty="Not enough games yet." />
           <SubHeading explain="The openings your games turned into most often, and your score in each.">
             Most played openings
           </SubHeading>
@@ -297,11 +297,11 @@ function StyleReport({ report, card }: { report: Report; card: string | null }) 
           <SubHeading explain="Your usual reply when White starts by moving the king's pawn two squares.">
             Against 1.e4
           </SubHeading>
-          <ScoreList buckets={openings.black_vs_e4} />
+          <ScoreList buckets={openings.black_vs_e4} empty="Not enough games yet." />
           <SubHeading explain="Your usual reply when White starts by moving the queen's pawn two squares.">
             Against 1.d4
           </SubHeading>
-          <ScoreList buckets={openings.black_vs_d4} />
+          <ScoreList buckets={openings.black_vs_d4} empty="Not enough games yet." />
           <SubHeading explain="The openings your games turned into most often, and your score in each.">
             Most played openings
           </SubHeading>
