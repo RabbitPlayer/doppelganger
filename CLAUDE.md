@@ -57,13 +57,29 @@ Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' 
   still pick among the rest. Twin is never checked. Book moves aren't checked. Bot matches (Gamersweez
   bullet, 30 games each): old +200 *lost* to Twin 7–6–17 (Maia-2's rating setting barely changes strength,
   which is why the founder beat +200 easily); checked +200 beat Twin 28–2–0, +100 beat Twin 25–4–1, +200
-  beat +100 17–8–5. Move-match barely moved (Gamersweez +200: 55.6% → 55.5%; Twin unchanged at 54.9%).
+  beat +100 17–8–5. Move-match barely moved (Gamersweez +200: 55.6% → 55.5%; Twin unchanged at 54.9%;
+  Lichess imoglosing +100/+200: 56.3% → 54.7%, small sample). Full numbers in `docs/twin-quality.md`.
+- Stockfish 19 installed (81 MB, founder approved) in `api/engines/` (git-ignored). The play page explains
+  the safety check; a move's note says when the check skipped Maia ideas. Replies stay under 0.2 s.
+- New: `api/scripts/level_match.py` (bot vs bot between levels), `evaluate.py --levels`. Tests: 62 pytest
+  tests (Stockfish tests skip if the engine is missing). All commits pushed (last: `e6a7d1f`).
+- Workflow: the founder installed the **superpowers** plugin; this session used its systematic-debugging
+  (reproduce first, then fix) and test-first steps.
+- At the end of the session Claude Code stopped the backend because the PC ran low on memory (Maia-2 +
+  PyTorch use ~1 GB+). Nothing broken; start it again with the command in "How to run".
 
 ### Next steps (in order)
 
-1. **Founder tests with friends**: the Style Report *and* the twin (play a game each). Note what is
-   confusing; fix wording or bugs before building anything new.
+1. **Founder re-tests** the fixes: play Twin +200 again (is it now a fair challenge, too hard, still
+   human?) and check on a phone that the board stays still. Then **test with friends**: the Style Report
+   *and* the twin (a game each). Note what is confusing; fix wording or bugs before building anything new.
 2. **Known twin issues to watch** (not fixed yet):
+   - +100 / +200 don't check opening-book moves (they play the founder's own openings as-is). If a book
+     blunder shows up at +200, consider checking book moves there too.
+   - Bot-vs-bot scores overstate the level gaps for humans (bots punish every blunder). If +200 feels too
+     strong or too weak, tune `GUARD` in `player.py` (15 / 10 points of winning chances) or the depth.
+   - The backend needs a lot of memory (~1 GB+); on the founder's PC Claude Code may stop it when memory
+     is low. Close other big programs while playing.
    - Players under ~1000 or over ~1900: Twin / +100 / +200 partly or fully play the same (Maia-2 has one
      group for under 1100 and one for 2000+). The page explains it; a real fix needs another approach.
    - Chess.com ratings run lower than Lichess ratings (Maia-2 learned from Lichess), so a Chess.com twin
@@ -84,7 +100,7 @@ Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' 
 Remaining MVP checklist (one at a time, in order):
 1. Username import + Style Report + shareable card ← done 2026-12-10
 2. Twin bot at your rating (opening book + Maia-2) ← done 2026-12-10
-3. +100 / +200 levels ← done 2026-12-10 (Maia-2 rating + 100/200; Clean Twin not yet)
+3. +100 / +200 levels ← done 2026-12-10 (Maia-2 rating + 100/200 + Stockfish safety check; Clean Twin not yet)
 4. Post-game "where your better twin differed" (top 3 moments) ← next feature
 5. Accounts, saved games, progress chart
 6. Move-match % on every twin ← done 2026-12-10 (measured in the background when a twin is opened)
