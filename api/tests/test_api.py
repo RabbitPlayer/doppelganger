@@ -1,0 +1,75 @@
+import chess
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main
+from app.importers import PlayerNotFound
+from app.twin.service import TwinService
+
+from .fixtures import FakeMaia, game
+
+GAMES = (
+    [game("e4 e5 Nf3 Nc6", speed="blitz", rating=1650, played_at=100 + i) for i in range(25)]
+    + [game("d4 d5 c4", speed="bullet", rating=1500, played_at=200 + i) for i in range(30)]
+    + [game("e4 c5", color="black", speed="rapid", rating=1700, played_at=300 + i) for i in range(3)]
+)
+
+
+def fake_load(platform, username):
+    if username == "nobody":
+        raise PlayerNotFound("No player called 'nobody'.")
+    return GAMES
+
+
+@pytest.fixture()
+def client(monkeypatch):
+    service = TwinService(load_games=fake_load, maia=FakeMaia())
+    monkeypatch.setattr(main, "twin_service", service)
+    return TestClient(main.app)
+
+
+def test_twin_info_lists_time_controls_ratings_and_levels(client):
+    info = client.get("/twin/lichess/tester").json()
+    assert info["default_speed"] == "bullet"  # most games
+    speeds = {s["speed"]: s for s in info["speeds"]}
+    assert list(speeds) == ["bullet", "blitz", "rapid"]
+    assert speeds["blitz"]["rating"] == 1650 and speeds["blitz"]["model"] == "blitz"
+    assert speeds["rapid"]["book_uses_all_games"] is True  # only 3 rapid games
+    assert [lv["elo"] for lv in speeds["blitz"]["levels"]] == [1650, 1750, 1850]
+
+
+def test_first_move_as_white_comes_from_your_games(client):
+    reply = client.post("/twin/lichess/tester/move", json={"speed": "blitz", "level": "twin", "moves": []}).json()
+    assert reply["uci"] == "e2e4" and reply["san"] == "e4" and reply["source"] == "book"
+    assert "25 times" in reply["detail"]
+
+
+def test_out_of_book_move_comes_from_maia_and_is_legal(client):
+    moves = ["a2a3", "h7h6", "h2h3"]  # never played by this player
+    reply = client.post("/twin/lichess/tester/move", json={"speed": "blitz", "level": "plus200", "moves": moves}).json()
+    board = chess.Board()
+    for uci in moves:
+        board.push_uci(uci)
+    assert reply["source"] == "maia"
+    assert chess.Move.from_uci(reply["uci"]) in board.legal_moves
+
+
+@pytest.mark.parametrize(
+    "body, message",
+    [
+        ({"speed": "blitz", "moves": ["e2e5"]}, "isn't legal"),
+        ({"speed": "blitz", "moves": ["hello"]}, "isn't a move"),
+        ({"speed": "classical", "moves": []}, "No classical games"),
+        ({"speed": "blitz", "level": "plus900", "moves": []}, "Unknown level"),
+        ({"speed": "blitz", "moves": ["f2f3", "e7e5", "g2g4", "d8h4"]}, "already over"),
+    ],
+)
+def test_bad_requests_are_explained(client, body, message):
+    response = client.post("/twin/lichess/tester/move", json=body)
+    assert response.status_code == 400
+    assert message in response.json()["detail"]
+
+
+def test_unknown_player_and_site(client):
+    assert client.get("/twin/lichess/nobody").status_code == 404
+    assert client.get("/twin/fics/tester").status_code == 404
