@@ -12,6 +12,7 @@ import logging
 import os
 import shutil
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 
 import chess
@@ -30,6 +31,12 @@ def find_stockfish() -> str | None:
     if found:
         return str(found[0])
     return shutil.which("stockfish")
+
+
+@dataclass
+class Evaluation:
+    cp: int  # centipawns from the side to move's view (mate = ±100,000 minus the moves to mate)
+    pv: list[str]  # Stockfish's best line, in UCI
 
 
 class StockfishJudge:
@@ -70,6 +77,24 @@ class StockfishJudge:
             if "pv" in info and "score" in info:
                 scores[info["pv"][0].uci()] = info["score"].pov(board.turn).score(mate_score=MATE_SCORE)
         return scores or None
+
+    def evaluate(self, fen: str, depth: int) -> Evaluation | None:
+        """How good a whole position is for the side to move, and Stockfish's best line from it
+        (used to review a finished game). None if the engine isn't available or fails."""
+        if not self.available:
+            return None
+        board = chess.Board(fen)
+        with self._lock:
+            try:
+                info = self._start().analyse(board, chess.engine.Limit(depth=depth))
+            except (chess.engine.EngineError, chess.engine.EngineTerminatedError, OSError) as error:
+                log.warning("Stockfish failed (%s); no review", error)
+                self.close()
+                return None
+        if "score" not in info:
+            return None
+        cp = info["score"].pov(board.turn).score(mate_score=MATE_SCORE)
+        return Evaluation(cp=cp, pv=[m.uci() for m in info.get("pv", [])])
 
     def close(self) -> None:
         if self._engine is not None:

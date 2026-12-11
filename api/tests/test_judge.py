@@ -44,3 +44,21 @@ def test_a_quick_look_is_quick():
 
 def test_a_broken_engine_path_means_no_check_not_a_crash(tmp_path):
     assert StockfishJudge(path=str(tmp_path / "no-stockfish.exe")).score_moves(FEN, ["f1c4"], 8) is None
+
+
+def test_evaluate_gives_score_and_best_line():
+    ev = judge.evaluate(FEN, depth=10)  # 1.e4 e5 2.Nf3 Nc6, White to move: about equal
+    assert -150 < ev.cp < 150
+    assert len(ev.pv) >= 2 and chess.Move.from_uci(ev.pv[0]) in chess.Board(FEN).legal_moves
+
+
+def test_evaluate_sees_mate_for_the_side_to_move():
+    board = chess.Board()
+    for san in ["f3", "e5", "g4"]:
+        board.push_san(san)
+    ev = judge.evaluate(board.fen(), depth=8)
+    assert ev.cp == 99_999 and ev.pv[0] == "d8h4"
+
+
+def test_evaluate_without_engine_is_none(tmp_path):
+    assert StockfishJudge(path=str(tmp_path / "none.exe")).evaluate(FEN, 8) is None
