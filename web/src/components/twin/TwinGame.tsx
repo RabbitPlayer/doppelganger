@@ -2,19 +2,13 @@
 
 import { Chess, DEFAULT_POSITION, type Square } from "chess.js";
 import { useMemo, useRef, useState } from "react";
-import {
-  Chessboard,
-  defaultBoardStyle,
-  type PieceDropHandlerArgs,
-  type PieceHandlerArgs,
-  type SquareHandlerArgs,
-} from "react-chessboard";
 
 import { type GameEnd, gameEnd } from "@/lib/gameEnd";
 import type { LevelKey, TwinInfo, TwinMove } from "@/lib/twin";
 
 import { MoveList, type PlayedMove } from "./MoveList";
 import { MoveMatch } from "./MoveMatch";
+import { PlayBoard } from "./PlayBoard";
 import { SourceBadge } from "./SourceBadge";
 
 type Side = "w" | "b";
@@ -22,27 +16,6 @@ type ColorChoice = "white" | "black" | "random";
 type Running = { speed: string; level: LevelKey; you: Side };
 
 const TWIN_PAUSE_MS = 450; // the twin answers in ~20 ms; a short pause feels more like a person
-
-const PROMOTION_PIECES = [
-  { piece: "q", name: "Queen", white: "♕", black: "♛" },
-  { piece: "r", name: "Rook", white: "♖", black: "♜" },
-  { piece: "b", name: "Bishop", white: "♗", black: "♝" },
-  { piece: "n", name: "Knight", white: "♘", black: "♞" },
-] as const;
-
-// Keep the library's board layout (it's a grid that fills the width) and add rounded corners and a shadow.
-const BOARD_STYLE = {
-  ...defaultBoardStyle(8),
-  borderRadius: "10px",
-  boxShadow: "0 12px 32px -12px rgba(27,42,65,0.45)",
-};
-const LIGHT = "#dfe5ec";
-const DARK = "#8197b1";
-const LAST_MOVE = { background: "rgba(37, 99, 201, 0.28)" };
-const SELECTED = { background: "rgba(37, 99, 201, 0.45)" };
-const CHECK = { background: "radial-gradient(circle, rgba(217, 72, 15, 0.75) 0%, rgba(217, 72, 15, 0.25) 60%, transparent 75%)" };
-const TARGET = { background: "radial-gradient(circle, rgba(27, 42, 65, 0.3) 22%, transparent 24%)" };
-const CAPTURE_TARGET = { background: "radial-gradient(circle, transparent 58%, rgba(27, 42, 65, 0.3) 60%)" };
 
 // Helpers outside the component: they're only used when you click or move, never while drawing.
 function wait(ms: number) {
@@ -76,8 +49,6 @@ export function TwinGame({ info }: { info: TwinInfo }) {
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [end, setEnd] = useState<GameEnd | null>(null);
-  const [selected, setSelected] = useState<Square | null>(null);
-  const [promotion, setPromotion] = useState<{ from: Square; to: Square } | null>(null);
 
   const speedInfo = info.speeds.find((s) => s.speed === speed) ?? info.speeds[0];
   const levelInfo = speedInfo.levels.find((l) => l.key === level) ?? speedInfo.levels[0];
@@ -127,71 +98,20 @@ export function TwinGame({ info }: { info: TwinInfo }) {
     setEnd(null);
     setError(null);
     setThinking(false);
-    setSelected(null);
-    setPromotion(null);
     if (side === "b") void askTwin(gameId.current, game);
   }
 
-  function play(from: Square, to: Square, promotionPiece?: string): boolean {
-    if (!running || !yourTurn) return false;
+  // The board only calls this for a legal, complete move (it asks about promotions itself).
+  function play(from: Square, to: Square, promotionPiece?: string) {
+    if (!running || !yourTurn) return;
     const chess = chessRef.current;
-    const legal = chess.moves({ square: from, verbose: true }).filter((m) => m.to === to);
-    if (legal.length === 0) return false;
-    if (!promotionPiece && legal.some((m) => m.promotion)) {
-      setPromotion({ from, to }); // ask which piece first
-      return false;
-    }
     const move = chess.move({ from, to, promotion: promotionPiece });
     setMoves((prev) => [...prev, { san: move.san, uci: move.lan, by: "you" }]);
     setFen(chess.fen());
-    setSelected(null);
-    setPromotion(null);
     const over = gameEnd(chess, running.you);
     setEnd(over);
     if (!over) void askTwin(gameId.current, running);
-    return true;
   }
-
-  // Drag and drop
-  function onPieceDrop({ sourceSquare, targetSquare }: PieceDropHandlerArgs) {
-    if (!targetSquare) return false;
-    return play(sourceSquare as Square, targetSquare as Square);
-  }
-  function canDragPiece({ piece }: PieceHandlerArgs) {
-    return yourTurn && piece.pieceType[0] === you;
-  }
-
-  // Tap a piece, then tap where it should go (easier on phones)
-  function onSquareClick({ piece, square }: SquareHandlerArgs) {
-    if (!yourTurn) return;
-    const sq = square as Square;
-    if (selected && selected !== sq && play(selected, sq)) return;
-    if (piece && piece.pieceType[0] === you && sq !== selected) setSelected(sq);
-    else setSelected(null);
-  }
-
-  const squareStyles = useMemo(() => {
-    const styles: Record<string, React.CSSProperties> = {};
-    const last = moves.at(-1);
-    if (last) {
-      styles[last.uci.slice(0, 2)] = LAST_MOVE;
-      styles[last.uci.slice(2, 4)] = LAST_MOVE;
-    }
-    if (view.inCheck()) {
-      const king = view
-        .board()
-        .flat()
-        .find((p) => p && p.type === "k" && p.color === view.turn());
-      if (king) styles[king.square] = CHECK;
-    }
-    if (selected) {
-      styles[selected] = SELECTED;
-      for (const m of view.moves({ square: selected, verbose: true })) {
-        styles[m.to] = m.captured ? CAPTURE_TARGET : TARGET;
-      }
-    }
-    return styles;
-  }, [moves, view, selected]);
 
   const lastTwinMove = [...moves].reverse().find((m) => m.by === "twin");
   const status = !running
@@ -208,50 +128,16 @@ export function TwinGame({ info }: { info: TwinInfo }) {
     <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
       {/* Board */}
       <div className="min-w-0">
-        <div className="relative w-full max-w-[560px]">
-          <Chessboard
-            options={{
-              id: "twin-board",
-              position: fen,
-              boardOrientation: you === "w" ? "white" : "black",
-              onPieceDrop,
-              canDragPiece,
-              onSquareClick,
-              squareStyles,
-              allowDragging: yourTurn,
-              animationDurationInMs: 180,
-              lightSquareStyle: { backgroundColor: LIGHT },
-              darkSquareStyle: { backgroundColor: DARK },
-              lightSquareNotationStyle: { color: DARK, fontWeight: 600 },
-              darkSquareNotationStyle: { color: LIGHT, fontWeight: 600 },
-              boardStyle: { ...BOARD_STYLE },
-            }}
+        <div className="w-full max-w-[560px]">
+          <PlayBoard
+            id="twin-board"
+            fen={fen}
+            orientation={you === "w" ? "white" : "black"}
+            you={you}
+            canMove={yourTurn}
+            onMove={play}
+            lastMove={moves.at(-1)?.uci}
           />
-          {promotion && (
-            <div className="absolute inset-0 flex items-center justify-center rounded-[10px] bg-ink/55">
-              <div className="rounded-xl bg-paper p-4 text-center shadow-xl">
-                <p className="font-semibold">Promote your pawn to:</p>
-                <div className="mt-3 flex gap-2">
-                  {PROMOTION_PIECES.map((p) => (
-                    <button
-                      key={p.piece}
-                      type="button"
-                      onClick={() => play(promotion.from, promotion.to, p.piece)}
-                      className="flex h-16 w-16 flex-col items-center justify-center rounded-lg border-2 border-ink/20 hover:border-ink"
-                    >
-                      <span className="text-3xl leading-none" aria-hidden="true">
-                        {you === "w" ? p.white : p.black}
-                      </span>
-                      <span className="text-xs">{p.name}</span>
-                    </button>
-                  ))}
-                </div>
-                <button type="button" onClick={() => setPromotion(null)} className="mt-3 text-sm text-muted underline">
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
         </div>
 
         <div className="mt-4 max-w-[560px] space-y-2" aria-live="polite">

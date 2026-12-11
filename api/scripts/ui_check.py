@@ -202,7 +202,9 @@ def main() -> None:
         else:
             b.send("Emulation.setDeviceMetricsOverride", width=1280, height=900, deviceScaleFactor=1, mobile=False)
         b.send("Page.navigate", url=f"{args.site}/play/{args.platform}/{args.username}")
-        b.wait_for("[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Start game')")
+        # The page streams in: wait until the button is on screen, not just in the page's hidden part.
+        b.wait_for("[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Start game'"
+                   " && b.offsetParent !== null)")
         width = b.js("[document.documentElement.scrollWidth, window.innerWidth]")
         print(f"page width {width[0]} for a {width[1]} px screen", "(fits)" if width[0] <= width[1] else "(TOO WIDE)")
         b.screenshot(args.out / f"play-{name}-setup.png")
