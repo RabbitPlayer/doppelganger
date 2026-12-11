@@ -87,3 +87,23 @@ def test_explaining_as_black():
     kind, text = explain(board, "e6c5", 0, -250, [], ["b4c5"])
     assert kind == "hanging_moved"
     assert text == "This put your knight on c5 where your twin's pawn can take it for free."
+
+
+# Your own move's capture counts (final review findings).
+def test_an_even_trade_is_not_a_hanging_piece():
+    board = chess.Board("rnbqkb1r/pppp1ppp/4p3/3nP3/8/2N5/PPPP1PPP/R1BQKBNR w KQkq - 1 4")  # 4.Nxd5 exd5: knight for knight
+    kind, text = explain(board, "c3d5", 50, -50, [], ["e6d5"])
+    assert kind == "worse", text
+
+
+def test_recapturing_with_the_pawn_did_not_miss_a_win():
+    board = chess.Board("rn1qkbnr/ppp2ppp/3p4/4P3/4P3/5b2/PPP2PPP/RNBQKB1R w KQkq - 0 5")  # 5.gxf3 vs 5.Qxf3
+    kind, text = explain(board, "g2f3", 100, -20, ["d1f3", "d6e5"], ["d6e5"])
+    assert kind == "worse", text
+
+
+def test_fork_of_two_pieces_of_the_same_kind():
+    board = chess.Board("7k/8/8/8/1n6/3B4/8/R3R1K1 w - - 0 1")  # Bf5 lets ...Nc2 hit both rooks
+    kind, text = explain(board, "d3f5", 0, -500, [], ["b4c2", "e1e2", "c2a1"])
+    assert kind == "fork"
+    assert text == "This allows Nc2, which attacks both your rooks at once (a fork)."

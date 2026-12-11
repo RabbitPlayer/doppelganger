@@ -5,7 +5,7 @@ import pytest
 
 from app.twin.book import build_book
 from app.twin.player import Twin
-from app.twin.review import review_game, try_move
+from app.twin.review import review_game, score_game, try_move
 
 from .fixtures import FakeMaia, ScriptedJudge, fen_after, game, uci_moves
 
@@ -156,3 +156,16 @@ def test_try_move_rejects_bad_input(fen, move):
 
 def test_try_move_without_engine_is_none():
     assert try_move(F48, "c5b6", "g7h7", NoEngine()) is None
+
+
+def test_a_draw_you_could_only_claim_is_not_a_finished_game():
+    # White is +8 and shuffles a knight; after 4.Ng1 Black *could* repeat a third time, but the game goes on,
+    # so 4.Ng1 must not look like throwing the win away (a claimable draw isn't scored as 0).
+    sans = "Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 Ng1".split()
+    cps = {}
+    board = chess.Board()
+    for san in [None, *sans]:
+        if san:
+            board.push_san(san)
+        cps[board.fen()] = 800 if board.turn == chess.WHITE else -800
+    assert score_game(uci_moves(sans), chess.WHITE, ScriptedJudge(cps)) == []

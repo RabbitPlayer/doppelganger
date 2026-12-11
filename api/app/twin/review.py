@@ -91,10 +91,12 @@ def _win(cp: int) -> float:
 
 
 def _score(board: chess.Board, judge: PositionJudge) -> Evaluation | None:
-    """Like judge.evaluate, but a finished game needs no engine: checkmate = mate, any draw = 0."""
+    """Like judge.evaluate, but a finished game needs no engine: checkmate = mate, any draw = 0.
+    Only draws that actually end the game on the website count (threefold repetition, 50 moves), not ones a
+    player could merely claim with their next move."""
     if board.is_checkmate():
         return Evaluation(-MATE_SCORE, [])
-    if board.is_game_over(claim_draw=True):
+    if board.is_game_over() or board.is_repetition(3) or board.is_fifty_moves():
         return Evaluation(0, [])
     return judge.evaluate(board.fen(), REVIEW_DEPTH)
 

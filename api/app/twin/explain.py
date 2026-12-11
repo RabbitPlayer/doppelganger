@@ -65,13 +65,13 @@ def _moves(n: int) -> str:
     return "1 move" if n == 1 else f"{n} moves"
 
 
-def _hanging(before: chess.Board, played: chess.Move, reply_line: Sequence[str]) -> tuple[str, str] | None:
+def _hanging(before: chess.Board, played: chess.Move, reply_line: Sequence[str], lost: int) -> tuple[str, str] | None:
     """A piece of yours the twin takes with one of its next 2 moves, that was already attackable right after
-    your move: undefended, or attacked by a cheaper piece."""
+    your move: undefended, or attacked by a cheaper piece. `lost`: your net material loss, your move included."""
     after = before.copy(stack=False)
     you = after.turn
     after.push(played)
-    if line_gain(after, reply_line)[0] < MIN_MATERIAL:
+    if lost < MIN_MATERIAL:
         return None
     b = after.copy(stack=False)
     moved_away: set[chess.Square] = set()
@@ -108,7 +108,7 @@ def _hanging(before: chess.Board, played: chess.Move, reply_line: Sequence[str])
     return None
 
 
-def _fork(before: chess.Board, played: chess.Move, reply_line: Sequence[str]) -> tuple[str, str] | None:
+def _fork(before: chess.Board, played: chess.Move, reply_line: Sequence[str], lost: int) -> tuple[str, str] | None:
     """The twin's next move attacks two things at once (your king, or pieces it can win) and wins material."""
     if not reply_line:
         return None
@@ -116,7 +116,7 @@ def _fork(before: chess.Board, played: chess.Move, reply_line: Sequence[str]) ->
     you = after.turn
     after.push(played)
     first = chess.Move.from_uci(reply_line[0])
-    if first not in after.legal_moves or line_gain(after, reply_line)[0] < MIN_MATERIAL:
+    if first not in after.legal_moves or lost < MIN_MATERIAL:
         return None
     san = after.san(first)
     b = after.copy(stack=False)
@@ -134,7 +134,9 @@ def _fork(before: chess.Board, played: chess.Move, reply_line: Sequence[str]) ->
     if len(targets) < 2:
         return None
     targets.sort(key=lambda t: (t != chess.KING, -PIECE_VALUES[t]))
-    return "fork", f"This allows {san}, which attacks your {_name(targets[0])} and your {_name(targets[1])} at once (a fork)."
+    first_name, second_name = _name(targets[0]), _name(targets[1])
+    what = f"both your {first_name}s" if first_name == second_name else f"your {first_name} and your {second_name}"
+    return "fork", f"This allows {san}, which attacks {what} at once (a fork)."
 
 
 def explain(
@@ -158,7 +160,11 @@ def explain(
         when = "next move" if n == 1 else f"in {_moves(n)}"
         return "allows_mate", f"This lets your twin checkmate you {when}."
 
-    found = _hanging(board, move, reply_line) or _fork(board, move, reply_line)
+    # Net material for you along your move and the twin's reply line: a capture by your own move counts too,
+    # so an even trade or a recapture isn't called a lost piece or a missed win.
+    net, _ = line_gain(board, [played, *reply_line], LINE_PLIES + 1)
+    lost = -net
+    found = _hanging(board, move, reply_line, lost) or _fork(board, move, reply_line, lost)
     if found:
         return found
 
@@ -168,14 +174,14 @@ def explain(
 
     after = board.copy(stack=False)
     after.push(move)
-    lost, taken = line_gain(after, reply_line)  # what the twin wins after your move, and its biggest catch
+    _, taken = line_gain(after, reply_line)  # the biggest piece of yours the twin takes
     if better:
-        gain, piece = line_gain(board, [better, *better_line])
-        if piece is not None and gain + lost >= MIN_MATERIAL and gain >= MIN_MATERIAL:
+        gain, piece = line_gain(board, [better, *better_line], LINE_PLIES + 1)
+        if piece is not None and gain >= MIN_MATERIAL and gain - net >= MIN_MATERIAL:
             san = board.san(chess.Move.from_uci(better))
             return "missed_win", f"Twin +200's {san} wins your twin's {_name(piece)}."
-    gain, piece = line_gain(board, best_line)
-    if piece is not None and gain >= MIN_MATERIAL and gain + lost >= MIN_MATERIAL:
+    gain, piece = line_gain(board, best_line, LINE_PLIES + 1)
+    if piece is not None and gain >= MIN_MATERIAL and gain - net >= MIN_MATERIAL:
         return "missed_win", f"There was a way to win your twin's {_name(piece)} here. Try to find it."
 
     if lost >= MIN_MATERIAL and taken is not None:
