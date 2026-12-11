@@ -1,6 +1,8 @@
 """Plays a real game on the website's play page in a hidden Edge browser, by tapping squares like a
 person would (random legal moves for the human side). Checks the twin answers every move with a
-badge, promotions work, and the game-over message shows. Saves screenshots along the way.
+badge, promotions work, and the game-over message shows. Then checks the after-game review: the
+moment cards, a "Try again" move gets a verdict, and "Play on from here" puts the moment's position back
+on the board and the twin answers. Saves screenshots along the way.
 
 Needs the backend and website running, and Microsoft Edge (or Chrome: pass --browser).
 Usage (from api/):
@@ -15,6 +17,7 @@ import json
 import random
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.request
@@ -85,6 +88,15 @@ class Browser:
         for kind in ("mousePressed", "mouseReleased"):
             self.send("Input.dispatchMouseEvent", type=kind, x=x, y=y, button="left", clickCount=1)
 
+    def click_in(self, container_id: str, text: str) -> None:
+        """Click the button with this text inside the element with this id."""
+        found = self.js(
+            f"(() => {{ const c = document.getElementById({json.dumps(container_id)});"
+            f" const b = c && [...c.querySelectorAll('button')].find(b => b.textContent.trim() === {json.dumps(text)});"
+            " if (b) { b.click(); return true; } return false; })()"
+        )
+        assert found, f"no button '{text}' in #{container_id}"
+
     def click_button(self, text: str) -> None:
         found = self.js(
             "(() => { const b = [...document.querySelectorAll('button')]"
@@ -106,10 +118,10 @@ class Browser:
         self.profile.cleanup()
 
 
-def read_board(b: Browser, you: chess.Color) -> chess.Board:
+def read_board(b: Browser, you: chess.Color, board_id: str = "twin-board") -> chess.Board:
     """The position on screen, from the piece ids (e.g. twin-board-piece-wP-e2). No castling rights,
     so every move we pick from it is also legal in the real game."""
-    ids = b.js("[...document.querySelectorAll('[id^=\"twin-board-piece-\"]')].map(e => e.id)")
+    ids = b.js(f"[...document.querySelectorAll('[id^=\"{board_id}-piece-\"]')].map(e => e.id)")
     board = chess.Board(None)
     for element_id in ids:
         piece_code, square = element_id.split("-")[-2:]
@@ -174,7 +186,64 @@ BOARD_POS = ("(() => { const r = [...document.querySelectorAll('[id^=\"twin-boar
              ".map(e => e.getBoundingClientRect()); return [Math.round(Math.min(...r.map(b => b.left))),"
              " Math.round(Math.min(...r.map(b => b.top)))]; })()")
 STATUS = "document.querySelector('[aria-live=polite] p')?.textContent ?? ''"
-TWIN_BADGES = "document.querySelectorAll('ol li span.rounded-full').length"
+# Badges in the move list (not the coloured dots on the review cards).
+TWIN_BADGES = ("[...document.querySelectorAll('ol li span.rounded-full')]"
+               ".filter(s => !s.closest('#game-review')).length")
+REVIEW_HEADING = ("(() => { const s = document.getElementById('game-review');"
+                  " return s && s.getAttribute('role') !== 'status' ? s.querySelector('h2').textContent : ''; })()")
+
+
+def tap_move(b: Browser, board_id: str, move: chess.Move, container: str | None = None) -> None:
+    """Tap the piece, then its target square; pick a queen if the board asks."""
+    b.tap(f"{board_id}-square-{chess.square_name(move.from_square)}")
+    b.tap(f"{board_id}-square-{chess.square_name(move.to_square)}")
+    if move.promotion:
+        scope = f"document.getElementById('{container}')" if container else "document"
+        b.wait_for(f"[...{scope}.querySelectorAll('button')].some(b => b.textContent.includes('Queen'))", 5)
+        b.js(f"[...{scope}.querySelectorAll('button')].find(b => b.textContent.includes('Queen')).click()")
+
+
+def check_review(b: Browser, out: Path, name: str, you: chess.Color, rng: random.Random, smart: bool, phone: bool) -> None:
+    """The after-game review: cards, one "Try again" move, then "Play on from here"."""
+    heading = b.wait_for(REVIEW_HEADING, 90)
+    cards = b.js("[...document.querySelectorAll('#game-review li[id^=moment-]')]"
+                 ".map(li => [li.querySelector('h3').textContent, li.querySelector('p.text-base').textContent])")
+    print(f"review: {heading}")
+    for title, text in cards:
+        print(f"  {title}: {text}")
+    b.js("document.getElementById('game-review').scrollIntoView()")
+    time.sleep(0.5)
+    b.screenshot(out / f"play-{name}-review.png", full_page=not phone)
+    if not cards:
+        print("no moments in this game: nothing to try again")
+        return
+
+    b.click_in("moment-1", "Try again")
+    b.js("document.getElementById('moment-1').scrollIntoView()")
+    time.sleep(0.4)
+    fen, played = b.js("[document.getElementById('moment-1').dataset.fen, document.getElementById('moment-1').dataset.played]")
+    position = chess.Board(fen)
+    others = [m for m in position.legal_moves if m.uci() != played]
+    move = rng.choice([m for m in others if not m.promotion] or others)
+    tap_move(b, "moment-1-board", move, "moment-1")
+    verdict = b.wait_for("document.querySelector('#moment-1 [data-verdict]')?.textContent ?? ''", 30)
+    print(f"try again {position.san(move)} -> {verdict}")
+    b.screenshot(out / f"play-{name}-try.png", full_page=not phone)
+
+    b.click_in("moment-1", "Play on from here")
+    status = b.wait_for(f"(() => {{ const s = {STATUS}; return s.includes('Playing on') ? s : ''; }})()", 10)
+    time.sleep(1.0)  # the page scrolls back up to the board
+    shown = read_board(b, you)
+    assert shown.board_fen() == position.board_fen(), "play on: the board doesn't show the moment's position"
+    start_pos = b.js(BOARD_POS)
+    before = b.js(TWIN_BADGES)
+    tap_move(b, "twin-board", pick_move(shown, rng, smart))
+    b.wait_for(f"{TWIN_BADGES} > {before} || /Checkmate|Draw/.test({STATUS})", 30)
+    time.sleep(0.3)
+    pos = b.js(BOARD_POS)
+    assert pos == start_pos, f"play on: the board moved from {start_pos} to {pos}"
+    b.screenshot(out / f"play-{name}-playon.png", full_page=not phone)
+    print(f"play on ok: {status!r}, the twin answered, board stayed at {pos}")
 
 
 def main() -> None:
@@ -187,9 +256,12 @@ def main() -> None:
     parser.add_argument("--browser", default=EDGE)
     parser.add_argument("--out", type=Path, default=Path("."))
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--resign-after", type=int, default=0, metavar="N",
+                        help="resign (two taps) after your N-th move instead of playing to the end")
     parser.add_argument("--smart", action="store_true",
                         help="your side looks three moves ahead and likes pushing pawns (to reach a promotion)")
     args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # sentences contain "→"
     args.out.mkdir(parents=True, exist_ok=True)
     rng = random.Random(args.seed)
     name = "phone" if args.phone else "desktop"
@@ -220,9 +292,13 @@ def main() -> None:
         my_moves = promotions = 0
         while True:
             status = b.wait_for(f"(() => {{ const s = {STATUS}; return s.includes('Your move') || s.includes('Checkmate')"
-                                " || s.includes('Draw') ? s : ''; })()")
-            if "Checkmate" in status or "Draw" in status:
+                                " || s.includes('Draw') || s.includes('resigned') ? s : ''; })()")
+            if "Checkmate" in status or "Draw" in status or "resigned" in status:
                 break
+            if args.resign_after and my_moves >= args.resign_after:
+                b.click_button("Resign")
+                b.click_button("Tap again to resign")
+                continue
             time.sleep(0.3)  # let the twin's move finish animating
             board = read_board(b, you)
             move = pick_move(board, rng, args.smart)
@@ -259,6 +335,7 @@ def main() -> None:
                   f"{moved[0][0]} it was at {moved[0][1]}")
             raise SystemExit(1)
         print(f"board stayed at {start_pos} (x, y on screen) after every move")
+        check_review(b, args.out, name, you, rng, args.smart, args.phone)
     finally:
         b.close()
 

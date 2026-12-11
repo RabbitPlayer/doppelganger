@@ -75,6 +75,7 @@ def test_a_fair_trade_is_not_a_lost_piece():
     (1300, 112, "This threw away most of your advantage (99% → 60%)."),
     (1300, 600, "This gave away some of your advantage (99% → 90%)."),
     (0, -400, "This turned an even game into a hard one."),
+    (112, -30, "This made the game harder for you (60% → 47%)."),  # still close to even: no "hard one"
     (-400, -1300, "This made a difficult position worse."),
 ])
 def test_worse_by_winning_chances(cp_before, cp_after, sentence):

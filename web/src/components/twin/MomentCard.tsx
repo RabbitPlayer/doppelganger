@@ -76,7 +76,7 @@ export function MomentCard({ moment, index, platform, username, you, onPlayOn }:
       : "";
 
   return (
-    <li id={`moment-${index}`} className="rounded-xl bg-white p-4 shadow-[0_1px_0_rgba(27,42,65,0.06)] sm:p-5">
+    <li id={`moment-${index}`} data-fen={moment.fen} data-played={played.uci} className="rounded-xl bg-white p-4 shadow-[0_1px_0_rgba(27,42,65,0.06)] sm:p-5">
       <h3 className="font-display text-xl font-bold">Move {moment.move_number}</h3>
       <div className="mt-3 grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
         <div className="w-full max-w-[320px]">
@@ -114,14 +114,14 @@ export function MomentCard({ moment, index, platform, username, you, onPlayOn }:
             </span>
           </p>
 
+          <p className="text-base leading-snug font-medium">{moment.explanation}</p>
+
           <Chances before={moment.win_before} after={played.win} better={better.win} />
           <p className="text-xs text-muted">
             Winning chances come from a chess engine&apos;s score: how often a player in your spot would win. Engine
             score in pawns, from your side: {pawns(moment.cp_before)} before, {pawns(played.cp)} after your move,{" "}
             {pawns(better.cp)} after Twin +200&apos;s.
           </p>
-
-          <p className="text-base leading-snug font-medium">{moment.explanation}</p>
 
           <div aria-live="polite" className="space-y-2">
             {mode.kind === "trying" && (

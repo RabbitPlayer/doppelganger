@@ -33,6 +33,7 @@ def main() -> None:
     parser.add_argument("--speed", help="time control (default: the account's most played)")
     parser.add_argument("--api", default="http://127.0.0.1:8000")
     args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # sentences contain "→"
 
     base = f"{args.api}/twin/{args.platform}/{args.username}"
     info = call(base)

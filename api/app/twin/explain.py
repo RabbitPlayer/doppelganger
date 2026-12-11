@@ -187,5 +187,7 @@ def explain(
             return "worse", f"This threw away most of your advantage ({w0}% → {w1}%)."
         return "worse", f"This gave away some of your advantage ({w0}% → {w1}%)."
     if w0 >= 40:
+        if w1 >= 40:
+            return "worse", f"This made the game harder for you ({w0}% → {w1}%)."
         return "worse", "This turned an even game into a hard one."
     return "worse", "This made a difficult position worse."

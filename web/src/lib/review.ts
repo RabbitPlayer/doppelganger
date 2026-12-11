@@ -34,5 +34,6 @@ export type TryResult = {
 export function pawns(cp: number): string {
   if (Math.abs(cp) >= 99_000) return cp > 0 ? "you mate" : "your twin mates";
   const value = (Math.abs(cp) / 100).toFixed(1);
-  return cp > 0 ? `+${value}` : cp < 0 ? `−${value}` : "0.0";
+  if (value === "0.0") return "0.0"; // no "−0.0"
+  return cp > 0 ? `+${value}` : `−${value}`;
 }
