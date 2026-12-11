@@ -3,9 +3,10 @@
 import { Chess, DEFAULT_POSITION, type Square } from "chess.js";
 import { useMemo, useRef, useState } from "react";
 
-import { type GameEnd, gameEnd } from "@/lib/gameEnd";
+import { type GameEnd, gameEnd, resigned } from "@/lib/gameEnd";
 import type { LevelKey, TwinInfo, TwinMove } from "@/lib/twin";
 
+import { GameReview } from "./GameReview";
 import { MoveList, type PlayedMove } from "./MoveList";
 import { MoveMatch } from "./MoveMatch";
 import { PlayBoard } from "./PlayBoard";
@@ -31,6 +32,11 @@ function pickSide(choice: ColorChoice): Side {
   if (choice === "random") return Math.random() < 0.5 ? "w" : "b";
   return choice === "white" ? "w" : "b";
 }
+function scrollToTop(element: HTMLElement | null) {
+  if (!element) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY - 12, behavior: reduce ? "auto" : "smooth" });
+}
 
 export function TwinGame({ info }: { info: TwinInfo }) {
   const { platform, username } = info.player;
@@ -49,6 +55,10 @@ export function TwinGame({ info }: { info: TwinInfo }) {
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [end, setEnd] = useState<GameEnd | null>(null);
+  const [round, setRound] = useState(0); // a new number for every game (and every "play on"): resets the review
+  const [fromPly, setFromPly] = useState(0); // after "play on": where the new part of the game starts
+  const [resignAsk, setResignAsk] = useState(false); // Resign needs a second tap
+  const boardBox = useRef<HTMLDivElement>(null);
 
   const speedInfo = info.speeds.find((s) => s.speed === speed) ?? info.speeds[0];
   const levelInfo = speedInfo.levels.find((l) => l.key === level) ?? speedInfo.levels[0];
@@ -98,7 +108,43 @@ export function TwinGame({ info }: { info: TwinInfo }) {
     setEnd(null);
     setError(null);
     setThinking(false);
+    setFromPly(0);
+    setResignAsk(false);
+    setRound((n) => n + 1);
     if (side === "b") void askTwin(gameId.current, game);
+  }
+
+  function resign() {
+    if (!resignAsk) {
+      setResignAsk(true);
+      setTimeout(() => setResignAsk(false), 3000);
+      return;
+    }
+    gameId.current += 1; // ignore a twin move that's still on its way
+    setThinking(false);
+    setResignAsk(false);
+    setEnd(resigned());
+  }
+
+  /** "Play on from here" in the review: the game again up to a moment, you to move, same settings. */
+  function playOn(ply: number) {
+    if (!running) return;
+    gameId.current += 1;
+    const chess = new Chess();
+    const prefix = moves.slice(0, ply);
+    for (const m of prefix) {
+      chess.move({ from: m.uci.slice(0, 2), to: m.uci.slice(2, 4), promotion: m.uci.slice(4) || undefined });
+    }
+    chessRef.current = chess;
+    setFen(chess.fen());
+    setMoves(prefix);
+    setEnd(null);
+    setError(null);
+    setThinking(false);
+    setFromPly(ply);
+    setResignAsk(false);
+    setRound((n) => n + 1);
+    scrollToTop(boardBox.current); // the one time the page moves on its own: you asked to go back to the board
   }
 
   // The board only calls this for a legal, complete move (it asks about promotions itself).
@@ -122,13 +168,15 @@ export function TwinGame({ info }: { info: TwinInfo }) {
         ? "Your twin is thinking…"
         : view.inCheck()
           ? "Check! Your move."
-          : "Your move.";
+          : fromPly > 0 && moves.length === fromPly
+            ? `Playing on from move ${Math.floor(fromPly / 2) + 1}. Your move.`
+            : "Your move.";
 
   return (
     <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
       {/* Board */}
       <div className="min-w-0">
-        <div className="w-full max-w-[560px]">
+        <div ref={boardBox} className="w-full max-w-[560px]">
           <PlayBoard
             id="twin-board"
             fen={fen}
@@ -150,6 +198,18 @@ export function TwinGame({ info }: { info: TwinInfo }) {
               className="rounded-lg bg-ink px-6 py-3 font-semibold text-paper hover:bg-ink/90 lg:hidden"
             >
               {running ? "New game" : "Start game"}
+            </button>
+          )}
+          {running && !end && (
+            <button
+              type="button"
+              onClick={resign}
+              aria-pressed={resignAsk}
+              className={`rounded-lg border-2 px-3 py-1.5 text-sm font-semibold ${
+                resignAsk ? "border-loss bg-loss text-paper" : "border-ink/20 hover:border-ink"
+              }`}
+            >
+              {resignAsk ? "Tap again to resign" : "Resign"}
             </button>
           )}
           {lastTwinMove?.source && !end && (
@@ -176,6 +236,21 @@ export function TwinGame({ info }: { info: TwinInfo }) {
             </div>
           )}
         </div>
+
+        {running && end && (
+          <div className="max-w-[560px]">
+            <GameReview
+              key={round}
+              platform={platform}
+              username={username}
+              speed={running.speed}
+              you={running.you}
+              game={moves.map((m) => m.uci).join(" ")}
+              fromPly={fromPly}
+              onPlayOn={playOn}
+            />
+          </div>
+        )}
 
         <div className="mt-6 max-w-[560px]">
           <MoveMatch platform={platform} username={username} initial={info.quality} />

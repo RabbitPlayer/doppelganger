@@ -37,3 +37,8 @@ export function gameEnd(chess: Chess, you: "w" | "b"): GameEnd | null {
   }
   return null;
 }
+
+/** The game end when you press Resign (twice). */
+export function resigned(): GameEnd {
+  return { title: "You resigned. Your twin wins.", detail: "Let's see where the game turned.", winner: "twin" };
+}
