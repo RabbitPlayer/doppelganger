@@ -89,7 +89,7 @@ Spec `docs/superpowers/specs/2026-12-11-after-game-review-design.md`, plan `docs
 - Friend's game with the real Maia-2 (Gamersweez bullet 1593 twin as stand-in): 48.Rh7 ("This put your rook on h7
   where your twin's knight can take it for free."), 12.Bb5+, 8.e5 ("Twin +200's Bb5 wins your twin's queen.").
   2.3 s per review (9 s the first time, while Maia-2 loads).
-- Tests: 110 pytest tests. `scripts/review_check.py` (friend's game through the API) and `ui_check.py` now also
+- Tests: 114 pytest tests. `scripts/review_check.py` (friend's game through the API) and `ui_check.py` now also
   check the review, a Try again move and Play on (desktop + 390 px phone, White + Black, `--resign-after N`).
 
 ### Next steps (in order)
