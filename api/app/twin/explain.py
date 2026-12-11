@@ -1,0 +1,191 @@
+"""One plain-English sentence about a mistake, for the after-game review.
+
+Fixed chess rules, no AI: we look at the position, your move, and Stockfish's lines (what the twin would
+reply, and what the best play was) and pick the first rule that fits, e.g. "This put your rook on h7 where
+your twin's knight can take it for free." Stockfish's lines are only read here, never shown as moves.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+import chess
+
+from .judge import MATE_SCORE
+from .player import win_pct
+
+PIECE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
+MIN_MATERIAL = 2  # points: losing (or missing) less than this isn't called a lost piece
+LINE_PLIES = 6  # how far into a line we count material
+
+
+def mate_in(cp: int) -> int | None:
+    """Moves to mate for a mate score (+ = the side this score is for mates), else None."""
+    if abs(cp) > MATE_SCORE - 1000:
+        return MATE_SCORE - abs(cp)
+    return None
+
+
+def line_gain(board: chess.Board, line: Sequence[str], plies: int = LINE_PLIES) -> tuple[int, chess.PieceType | None]:
+    """Material (points) the side to move wins along the line, and the biggest piece it takes.
+    Counted at the end of the longest part of the line (up to `plies`) whose next move isn't a capture,
+    so a line cut in the middle of an exchange doesn't count half of it."""
+    b = board.copy(stack=False)
+    me = b.turn
+    balance, biggest = 0, None
+    settled = (0, None)
+    for i, uci in enumerate(line[:plies]):
+        move = chess.Move.from_uci(uci)
+        if move not in b.legal_moves:
+            break
+        captured = b.piece_at(move.to_square)
+        if b.is_en_passant(move):
+            captured = chess.Piece(chess.PAWN, not b.turn)
+        gain = PIECE_VALUES[captured.piece_type] if captured else 0
+        if move.promotion:
+            gain += PIECE_VALUES[move.promotion] - 1
+        if b.turn == me:
+            balance += gain
+            if captured and (biggest is None or PIECE_VALUES[captured.piece_type] > PIECE_VALUES[biggest]):
+                biggest = captured.piece_type
+        else:
+            balance -= gain
+        b.push(move)
+        nxt = chess.Move.from_uci(line[i + 1]) if i + 1 < min(len(line), plies) else None
+        if nxt is None or not (b.is_capture(nxt) if nxt in b.legal_moves else False):
+            settled = (balance, biggest)
+    return settled
+
+
+def _name(piece_type: chess.PieceType) -> str:
+    return chess.piece_name(piece_type)
+
+
+def _moves(n: int) -> str:
+    return "1 move" if n == 1 else f"{n} moves"
+
+
+def _hanging(before: chess.Board, played: chess.Move, reply_line: Sequence[str]) -> tuple[str, str] | None:
+    """A piece of yours the twin takes with one of its next 2 moves, that was already attackable right after
+    your move: undefended, or attacked by a cheaper piece."""
+    after = before.copy(stack=False)
+    you = after.turn
+    after.push(played)
+    if line_gain(after, reply_line)[0] < MIN_MATERIAL:
+        return None
+    b = after.copy(stack=False)
+    moved_away: set[chess.Square] = set()
+    for i, uci in enumerate(reply_line[:3]):
+        move = chess.Move.from_uci(uci)
+        if move not in b.legal_moves:
+            return None
+        if b.turn == you:
+            moved_away.add(move.from_square)
+        else:
+            sq = move.to_square
+            victim = after.piece_at(sq)  # the piece that stood there right after your move...
+            capturer = b.piece_at(move.from_square)
+            if (
+                b.is_capture(move)
+                and victim is not None
+                and b.piece_at(sq) == victim  # ...and is still the one taken
+                and victim.color == you
+                and victim.piece_type != chess.KING
+                and sq not in moved_away
+                and after.attackers(not you, sq)
+            ):
+                undefended = not after.attackers(you, sq)
+                cheaper = PIECE_VALUES[capturer.piece_type] < PIECE_VALUES[victim.piece_type]
+                if undefended or cheaper:
+                    piece, attacker, square = _name(victim.piece_type), _name(capturer.piece_type), chess.square_name(sq)
+                    if sq == played.to_square:
+                        how = "can take it for free" if undefended else "can win it"
+                        return "hanging_moved", f"This put your {piece} on {square} where your twin's {attacker} {how}."
+                    return "hanging", (
+                        f"This leaves your {piece} on {square} attacked by your twin's {attacker}, so your twin wins it."
+                    )
+        b.push(move)
+    return None
+
+
+def _fork(before: chess.Board, played: chess.Move, reply_line: Sequence[str]) -> tuple[str, str] | None:
+    """The twin's next move attacks two things at once (your king, or pieces it can win) and wins material."""
+    if not reply_line:
+        return None
+    after = before.copy(stack=False)
+    you = after.turn
+    after.push(played)
+    first = chess.Move.from_uci(reply_line[0])
+    if first not in after.legal_moves or line_gain(after, reply_line)[0] < MIN_MATERIAL:
+        return None
+    san = after.san(first)
+    b = after.copy(stack=False)
+    b.push(first)
+    attacker = b.piece_at(first.to_square)
+    targets: list[chess.PieceType] = []
+    for sq in b.attacks(first.to_square):
+        piece = b.piece_at(sq)
+        if piece is None or piece.color != you:
+            continue
+        if piece.piece_type == chess.KING:
+            targets.append(chess.KING)
+        elif PIECE_VALUES[piece.piece_type] > PIECE_VALUES[attacker.piece_type] or not b.attackers(you, sq):
+            targets.append(piece.piece_type)
+    if len(targets) < 2:
+        return None
+    targets.sort(key=lambda t: (t != chess.KING, -PIECE_VALUES[t]))
+    return "fork", f"This allows {san}, which attacks your {_name(targets[0])} and your {_name(targets[1])} at once (a fork)."
+
+
+def explain(
+    board: chess.Board,
+    played: str,
+    cp_before: int,
+    cp_after: int,
+    best_line: Sequence[str],
+    reply_line: Sequence[str],
+    better: str | None = None,
+    better_line: Sequence[str] = (),
+) -> tuple[str, str]:
+    """(kind, sentence) for your move `played` in `board` (you to move).
+    cp_before: the position's score with best play, cp_after: after your move (both from your view).
+    best_line: Stockfish's line from `board`; reply_line: its line after your move (the twin's reply first);
+    better / better_line: Twin +200's move and Stockfish's line after it."""
+    move = chess.Move.from_uci(played)
+
+    n = mate_in(cp_after)
+    if n is not None and cp_after < 0:
+        when = "next move" if n == 1 else f"in {_moves(n)}"
+        return "allows_mate", f"This lets your twin checkmate you {when}."
+
+    found = _hanging(board, move, reply_line) or _fork(board, move, reply_line)
+    if found:
+        return found
+
+    n = mate_in(cp_before)
+    if n is not None and cp_before > 0:
+        return "missed_mate", f"You had checkmate here in {_moves(n)}. Try to find it."
+
+    after = board.copy(stack=False)
+    after.push(move)
+    lost, taken = line_gain(after, reply_line)  # what the twin wins after your move, and its biggest catch
+    if better:
+        gain, piece = line_gain(board, [better, *better_line])
+        if piece is not None and gain + lost >= MIN_MATERIAL and gain >= MIN_MATERIAL:
+            san = board.san(chess.Move.from_uci(better))
+            return "missed_win", f"Twin +200's {san} wins your twin's {_name(piece)}."
+    gain, piece = line_gain(board, best_line)
+    if piece is not None and gain >= MIN_MATERIAL and gain + lost >= MIN_MATERIAL:
+        return "missed_win", f"There was a way to win your twin's {_name(piece)} here. Try to find it."
+
+    if lost >= MIN_MATERIAL and taken is not None:
+        return "loses_material", f"This loses your {_name(taken)} within a few moves."
+
+    w0, w1 = round(win_pct(cp_before)), round(win_pct(cp_after))
+    if w0 >= 70:
+        if w1 < 70:
+            return "worse", f"This threw away most of your advantage ({w0}% → {w1}%)."
+        return "worse", f"This gave away some of your advantage ({w0}% → {w1}%)."
+    if w0 >= 40:
+        return "worse", "This turned an even game into a hard one."
+    return "worse", "This made a difficult position worse."

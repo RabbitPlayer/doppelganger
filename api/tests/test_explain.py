@@ -1,0 +1,88 @@
+"""The one-sentence explanation of a mistake (rules, no engine, no AI)."""
+
+import chess
+import pytest
+
+from app.twin.explain import explain
+
+QUIET = chess.STARTING_FEN  # a calm position for the "worse" sentences: e4 hangs nothing
+
+
+# Positions from the friend's game (tests/fixtures.py REVIEW_GAME), White to move.
+def test_hanging_moved_piece_friend_game_48_rh7():
+    board = chess.Board("2k5/p5R1/Pp3n2/1PP5/3K4/7p/8/8 w - - 0 48")  # before 48.Rh7
+    kind, text = explain(board, "g7h7", 579, -591, ["c5b6"], ["b6c5", "d4c4", "f6h7"])
+    assert kind == "hanging_moved"
+    assert text == "This put your rook on h7 where your twin's knight can take it for free."
+
+
+def test_other_piece_left_hanging_friend_game_12_bb5():
+    board = chess.Board("rnb1kb1r/ppp3pp/5p2/6Nn/8/2NB3P/PPPP2P1/R1B1K2R w KQkq - 0 12")  # before 12.Bb5+
+    kind, text = explain(board, "d3b5", 6, -422, ["g5h7"], ["c7c6", "b5c4", "f6g5"])
+    assert kind == "hanging"
+    assert text == "This leaves your knight on g5 attacked by your twin's pawn, so your twin wins it."
+
+
+def test_missed_win_of_material_friend_game_8_e5():
+    board = chess.Board("rnb1kb1r/ppp1pppp/2q2n2/8/4P3/2NB1Q1P/PPPP2P1/R1B1K1NR w KQkq - 7 8")  # before 8.e5
+    best = ["d3b5", "e7e5", "b5c6", "b8c6"]
+    kind, text = explain(board, "e4e5", 849, 163, best, ["c6f3", "g1f3", "f6d7"])
+    assert kind == "missed_win"
+    assert text == "There was a way to win your twin's queen here. Try to find it."
+    _, with_better = explain(board, "e4e5", 849, 163, best, ["c6f3", "g1f3"],
+                             better="d3b5", better_line=["e7e5", "b5c6", "b8c6"])
+    assert with_better == "Twin +200's Bb5 wins your twin's queen."
+
+
+# Made-up positions.
+@pytest.mark.parametrize("cp_after, sentence", [
+    (-99_999, "This lets your twin checkmate you next move."),
+    (-99_998, "This lets your twin checkmate you in 2 moves."),
+])
+def test_allows_mate(cp_after, sentence):
+    board = chess.Board("4r1k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1")  # Rd7?? allows ...Re1#
+    assert explain(board, "d1d7", 0, cp_after, [], ["e8e1"]) == ("allows_mate", sentence)
+
+
+def test_fork():
+    board = chess.Board("7k/8/8/8/1n6/3B4/8/R3K3 w Q - 0 1")  # the bishop guarded c2; Bf5 lets ...Nc2+ fork
+    kind, text = explain(board, "d3f5", 0, -500, [], ["b4c2", "e1d2", "c2a1"])
+    assert kind == "fork"
+    assert text == "This allows Nc2+, which attacks your king and your rook at once (a fork)."
+
+
+def test_missed_mate():
+    board = chess.Board("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1")  # Rd8# was there; Rd2 isn't it
+    kind, text = explain(board, "d1d2", 99_999, 600, ["d1d8"], [])
+    assert kind == "missed_mate"
+    assert text == "You had checkmate here in 1 move. Try to find it."
+
+
+def test_loses_material_later_in_the_line():
+    board = chess.Board("7k/8/7r/8/8/8/PP6/K4B2 w - - 0 1")  # the rook comes round to win the bishop
+    kind, text = explain(board, "b2b3", 0, -300, [], ["h6f6", "a1b2", "f6f1"])
+    assert kind == "loses_material"
+    assert text == "This loses your bishop within a few moves."
+
+
+def test_a_fair_trade_is_not_a_lost_piece():
+    board = chess.Board("rnb1kb1r/ppp1pppp/2q2n2/8/4P3/2NB1Q1P/PPPP2P1/R1B1K1NR w KQkq - 7 8")
+    kind, _ = explain(board, "e4e5", 200, 100, [], ["c6f3", "g1f3", "f6d7"])  # queens traded
+    assert kind == "worse"
+
+
+@pytest.mark.parametrize("cp_before, cp_after, sentence", [
+    (1300, 112, "This threw away most of your advantage (99% → 60%)."),
+    (1300, 600, "This gave away some of your advantage (99% → 90%)."),
+    (0, -400, "This turned an even game into a hard one."),
+    (-400, -1300, "This made a difficult position worse."),
+])
+def test_worse_by_winning_chances(cp_before, cp_after, sentence):
+    assert explain(chess.Board(QUIET), "e2e4", cp_before, cp_after, [], []) == ("worse", sentence)
+
+
+def test_explaining_as_black():
+    board = chess.Board("4k3/8/4n3/8/1P6/8/8/4K3 b - - 0 1")  # ...Nc5?? walks into the white pawn on b4
+    kind, text = explain(board, "e6c5", 0, -250, [], ["b4c5"])
+    assert kind == "hanging_moved"
+    assert text == "This put your knight on c5 where your twin's pawn can take it for free."
