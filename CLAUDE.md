@@ -91,6 +91,13 @@ Spec `docs/superpowers/specs/2026-12-11-after-game-review-design.md`, plan `docs
   2.3 s per review (9 s the first time, while Maia-2 loads).
 - Tests: 114 pytest tests. `scripts/review_check.py` (friend's game through the API) and `ui_check.py` now also
   check the review, a Try again move and Play on (desktop + 390 px phone, White + Black, `--resign-after N`).
+- 2026-12-12: final review of the whole branch (fresh Opus reviewer) found 3 wrong-sentence bugs, all fixed test-first:
+  an even trade (Nxd5 exd5) was called "can take it for free" and a recapture a "missed win" (sentences now count
+  what your own move captured); a draw a player could only *claim* was scored as a finished draw (now only real
+  threefold / 50-move draws); a fork of two rooks said "your rook and your rook" (now "both your rooks").
+  Friend's game still gives 48.Rh7, 12.Bb5+, 8.e5. Branch merged into main and pushed (last: `c6eff3a`).
+- Workflow: the founder also installed the **ECC** plugin (everything-claude-code: many skills, agents and hooks)
+  on 2026-12-12; not used yet. One of its hooks asks Claude to state the request before its first shell command.
 
 ### Next steps (in order)
 
@@ -123,6 +130,10 @@ Spec `docs/superpowers/specs/2026-12-11-after-game-review-design.md`, plan `docs
    your bishop within a few moves" or the winning-chances sentence); the stateless review endpoint could be fed
    moves from a live game elsewhere (fair-play gap: fix before the public live demo, e.g. signed games); a review
    holds the shared Stockfish for ~2 s, so other players' +100/+200 moves wait.
+   Small known bugs (deferred from the final review): the promotion picker spills past the small board on a review
+   card (desktop); an old 3-s Resign timer can cancel a fresh "Tap again to resign"; if Stockfish crashes mid-review
+   the page says it "isn't installed"; the engine-score line doesn't say "+ is good for you" and mate scores read
+   oddly; `/review/try` judges *any* position and move, so it is part of the fair-play gap too.
 5. **Next feature: accounts, saved games, progress chart** (MVP item 5).
 
 Remaining MVP checklist (one at a time, in order):
