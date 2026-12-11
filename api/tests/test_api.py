@@ -6,7 +6,7 @@ from app import main
 from app.importers import PlayerNotFound
 from app.twin.service import TwinService
 
-from .fixtures import FakeJudge, FakeMaia, game
+from .fixtures import FakeJudge, FakeMaia, ScriptedJudge, fen_after, game, uci_moves
 
 GAMES = (
     [game("e4 e5 Nf3 Nc6", speed="blitz", rating=1650, played_at=100 + i) for i in range(25)]
@@ -113,3 +113,69 @@ def test_move_match_is_measured_and_saved(monkeypatch, tmp_path):
     assert 0 <= quality["random_pct"] <= quality["twin_pct"] <= 100
     assert (tmp_path / "quality-lichess-tester.json").exists()
     assert client.get("/twin/lichess/tester/quality").json()["status"] == "done"  # saved for a day
+
+
+# The after-game review.
+REVIEW_SANS = "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6".split()
+F48 = "2k5/p5R1/Pp3n2/1PP5/3K4/7p/8/8 w - - 0 48"
+
+
+def review_client(monkeypatch, tmp_path, judge):
+    import app.twin.evaluate as evaluate
+
+    monkeypatch.setattr(evaluate, "CACHE_DIR", tmp_path)
+    service = TwinService(load_games=fake_load, maia=FakeMaia(), background=False, judge=judge)
+    monkeypatch.setattr(main, "twin_service", service)
+    return TestClient(main.app)
+
+
+def test_review_returns_moments_with_sentences(monkeypatch, tmp_path):
+    judge = ScriptedJudge({fen_after(REVIEW_SANS[:3]): 400})  # your 2.Nf3 loses about 31 points
+    client = review_client(monkeypatch, tmp_path, judge)
+    body = {"speed": "blitz", "you": "white", "moves": uci_moves(REVIEW_SANS)}
+    data = client.post("/twin/lichess/tester/review", json=body).json()
+    assert data["status"] == "ok" and data["better_elo"] == 1850  # blitz 1650 + 200
+    [moment] = data["moments"]
+    assert moment["ply"] == 2 and moment["move_number"] == 2 and moment["played"]["san"] == "Nf3"
+    assert moment["better"]["uci"] != "g1f3" and moment["explanation"]
+    later = client.post("/twin/lichess/tester/review", json={**body, "from_ply": 4}).json()
+    assert later["moments"] == []
+
+
+def test_review_without_engine_says_so(client):
+    body = {"speed": "blitz", "you": "white", "moves": uci_moves(REVIEW_SANS)}
+    data = client.post("/twin/lichess/tester/review", json=body).json()
+    assert data == {"status": "no_engine", "better_elo": 1850, "moments": []}
+
+
+@pytest.mark.parametrize("body, status, message", [
+    ({"speed": "blitz", "you": "white", "moves": ["e2e4", "e2e4"]}, 400, "Move 2 (e2e4) isn't legal"),
+    ({"speed": "classical", "you": "white", "moves": ["e2e4"]}, 400, "No classical games"),
+    ({"speed": "blitz", "you": "green", "moves": ["e2e4"]}, 422, None),
+])
+def test_review_rejects_bad_requests(monkeypatch, tmp_path, body, status, message):
+    client = review_client(monkeypatch, tmp_path, ScriptedJudge())
+    response = client.post("/twin/lichess/tester/review", json=body)
+    assert response.status_code == status
+    if message:
+        assert message in response.json()["detail"]
+
+
+def test_try_move_gives_a_verdict(monkeypatch, tmp_path):
+    client = review_client(monkeypatch, tmp_path, ScriptedJudge())  # every move scores the same
+    data = client.post("/twin/lichess/tester/review/try", json={"fen": F48, "move": "c5b6", "played": "g7h7"}).json()
+    assert data["verdict"] == "good" and data["san"] == "cxb6"
+    assert data["message"] == "Good move! Your winning chances stay at 50%."
+
+
+def test_try_move_without_engine_is_503(client):
+    response = client.post("/twin/lichess/tester/review/try", json={"fen": F48, "move": "c5b6", "played": "g7h7"})
+    assert response.status_code == 503
+    assert response.json()["detail"] == "The review needs the chess engine on the server."
+
+
+@pytest.mark.parametrize("fen, move", [("not a position", "e2e4"), (F48, "g7a1")])
+def test_try_move_rejects_bad_input(monkeypatch, tmp_path, fen, move):
+    client = review_client(monkeypatch, tmp_path, ScriptedJudge())
+    response = client.post("/twin/lichess/tester/review/try", json={"fen": fen, "move": move, "played": "g7h7"})
+    assert response.status_code == 400

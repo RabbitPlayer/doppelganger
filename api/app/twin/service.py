@@ -15,7 +15,8 @@ from ..report import SPEED_ORDER
 from .book import MIN_SPEED_GAMES
 from .evaluate import measure, save_quality, saved_quality
 from .maia import MoveModel, model_type
-from .player import LEVELS, Choice, GameOver, MoveJudge, Twin, choose_move, level_info, make_twin
+from .player import LEVELS, Choice, GameOver, Twin, choose_move, level_info, make_twin
+from .review import BETTER_LEVEL, PositionJudge, Review, TryResult, review_game, try_move
 
 REFRESH_SECONDS = 60 * 60  # opening the play page rebuilds a twin older than this (new games)
 MAX_TWINS = 50  # players kept in memory
@@ -26,13 +27,17 @@ class BadMove(ValueError):
     """The game sent by the browser isn't valid (unknown time control, illegal move, ...)."""
 
 
+class NoEngine(RuntimeError):
+    """The review needs Stockfish, and it isn't installed on the server."""
+
+
 class TwinService:
     def __init__(
         self,
         load_games: Callable[[str, str], list[Game]],
         maia: MoveModel,
         background: bool = True,
-        judge: MoveJudge | None = None,
+        judge: PositionJudge | None = None,
     ):
         self.load_games = load_games
         self.maia = maia
@@ -146,6 +151,36 @@ class TwinService:
         """The twin's next move after `moves` (UCI, from the starting position)."""
         if level not in LEVELS:
             raise BadMove(f"Unknown level '{level}'.")
+        board = self._replay(moves)
+        twin = self._twin(platform, username, speed)
+        try:
+            return choose_move(board, twin, level, self.maia, rng or random.Random(), judge=self.judge)
+        except GameOver as exc:
+            raise BadMove(str(exc)) from exc
+
+    def review(self, platform: str, username: str, speed: str, you: str, moves: list[str], from_ply: int = 0) -> Review:
+        """The after-game review of a finished game (`you`: "white" or "black", the human's side)."""
+        self._replay(moves)
+        twin = self._twin(platform, username, speed)
+        if self.judge is None:
+            return Review("no_engine", twin.elo(BETTER_LEVEL), [])
+        color = chess.WHITE if you == "white" else chess.BLACK
+        return review_game(moves, color, twin, self.maia, self.judge, from_ply)
+
+    def try_move(self, fen: str, move: str, played: str) -> TryResult:
+        """Judge a "Try again" move in a review moment's position."""
+        if self.judge is None:
+            raise NoEngine("The review needs the chess engine on the server.")
+        try:
+            result = try_move(fen, move, played, self.judge)
+        except ValueError as exc:
+            raise BadMove(str(exc)) from exc
+        if result is None:
+            raise NoEngine("The review needs the chess engine on the server.")
+        return result
+
+    def _replay(self, moves: list[str]) -> chess.Board:
+        """The position after `moves` (UCI, from the start), checking every move is legal."""
         if len(moves) > MAX_MOVES:
             raise BadMove("That game is too long.")
         board = chess.Board()
@@ -157,10 +192,10 @@ class TwinService:
             if move not in board.legal_moves:
                 raise BadMove(f"Move {i + 1} ({uci}) isn't legal in that position.")
             board.push(move)
+        return board
+
+    def _twin(self, platform: str, username: str, speed: str) -> Twin:
         _games, twins = self._player(platform, username, refresh=False)
         if speed not in twins:
             raise BadMove(f"No {speed} games for this player.")
-        try:
-            return choose_move(board, twins[speed], level, self.maia, rng or random.Random(), judge=self.judge)
-        except GameOver as exc:
-            raise BadMove(str(exc)) from exc
+        return twins[speed]
