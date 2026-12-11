@@ -12,7 +12,11 @@ Enter a Lichess or Chess.com username and you get:
   like a human at your rating using [Maia-2](https://github.com/CSSLab/maia2) (MIT). Levels: Twin,
   Twin +100, Twin +200. At +100 / +200, Stockfish takes a quick look at Maia-2's top 5 ideas and the twin
   skips blunders (+100) or mistakes and blunders (+200); Stockfish never picks the move. Every twin move is
-  labelled "from your games" or "Maia".
+  labelled "from your games" or "Maia";
+- an **after-game review**: "3 moments where your better twin played differently". Stockfish finds the
+  moves that cost you the most winning chances, Twin +200 (Maia-2) shows what it would have played, and one
+  plain sentence says why ("This put your rook on h7 where your twin's knight can take it for free."). Try
+  the position again as a puzzle, then play on from there against your twin. There's also a Resign button.
 
 **How much does the twin play like you?** We hide a player's newest 10% of games, build the twin from
 the rest, and count how often it picks the move they actually played. For the founder's Chess.com account
@@ -23,7 +27,7 @@ the rest, and count how often it picks the move they actually played. For the fo
 | Folder | What it is |
 | --- | --- |
 | `api/` | Python backend (FastAPI + python-chess + Maia-2). Downloads games from Lichess / Chess.com, builds the report and the twin. |
-| `api/app/twin/` | The twin: opening book, Maia-2, move picker, levels, move-match measurement. |
+| `api/app/twin/` | The twin: opening book, Maia-2, move picker, levels, move-match measurement, after-game review (`review.py`, `explain.py`). |
 | `web/` | Website (Next.js + Tailwind + react-chessboard + chess.js). Shows the report and the play page. |
 | `docs/` | Plans and the twin quality report. |
 
@@ -77,8 +81,11 @@ From `api/`, with `.venv\Scripts\python`:
   (`--levels`: also +100 / +200 with and without the safety check).
 - `scripts/level_match.py chesscom Gamersweez`: bot-vs-bot games between levels, to see how much stronger they are.
 - `scripts/play_check.py chesscom Gamersweez`: play full games against a twin through the API.
+- `scripts/review_check.py chesscom Gamersweez`: review a test game (a real game against a twin, moves only)
+  through the API; it must find the 48.Rh7 blunder.
 - `scripts/ui_check.py chesscom Gamersweez --phone --out ../screenshots`: play a full game on the
-  website in a hidden Edge browser (backend and website must be running).
+  website in a hidden Edge browser, then check the after-game review, a "Try again" move and "Play on"
+  (backend and website must be running; `--resign-after 15` resigns early, `--black` plays Black).
 
 ## Sharing
 

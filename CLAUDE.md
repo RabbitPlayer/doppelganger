@@ -68,6 +68,30 @@ Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' 
 - At the end of the session Claude Code stopped the backend because the PC ran low on memory (Maia-2 +
   PyTorch use ~1 GB+). Nothing broken; start it again with the command in "How to run".
 
+### Done in session 4 (2026-12-11): after-game review (MVP item 4)
+
+Spec `docs/superpowers/specs/2026-12-11-after-game-review-design.md`, plan `docs/superpowers/plans/2026-12-11-after-game-review.md`
+(superpowers workflow: brainstorm → design → plan → test-first tasks; branch `after-game-review`).
+- Friend feedback that started it: a friend played their twin, was winning, played 48.Rh7?? (...bxc5+ and ...Nxh7)
+  and lost. That game is the test case (`REVIEW_GAME` in `api/tests/fixtures.py`, moves only, no names).
+- `api/app/twin/review.py`: Stockfish (depth 12) scores every position; your moves that lost 5+ points of winning
+  chances, biggest first; Twin +200 = Maia-2 at rating +200 with the +200 safety check, its most likely move (no
+  book); a moment needs that move to be different and 5+ points better; max 3. Also judges "Try again" moves.
+- `api/app/twin/explain.py`: one plain sentence by fixed rules (allows mate, piece left hanging, fork, missed
+  mate, missed win of material, loses material, or by winning chances). No AI.
+- API: `POST /twin/{site}/{user}/review` (`{speed, you, moves, from_ply}`) and `POST .../review/try`
+  (`{fen, move, played}`). Stateless.
+- Website: Resign button (two taps), review under the board after every game ("3 moments where your better twin
+  played differently"), cards with board + arrows (orange = yours, blue = Twin +200), winning-chances bar, sentence,
+  **Try again** (puzzle on the card's board: good / better / still a mistake) and **Play on from here** (the game
+  continues against the twin from that position; the next review covers only the new part). Board code moved
+  into `web/src/components/twin/PlayBoard.tsx`.
+- Friend's game with the real Maia-2 (Gamersweez bullet 1593 twin as stand-in): 48.Rh7 ("This put your rook on h7
+  where your twin's knight can take it for free."), 12.Bb5+, 8.e5 ("Twin +200's Bb5 wins your twin's queen.").
+  2.3 s per review (9 s the first time, while Maia-2 loads).
+- Tests: 110 pytest tests. `scripts/review_check.py` (friend's game through the API) and `ui_check.py` now also
+  check the review, a Try again move and Play on (desktop + 390 px phone, White + Black, `--resign-after N`).
+
 ### Next steps (in order)
 
 1. **Founder re-tests** the fixes: play Twin +200 again (is it now a fair challenge, too hard, still
@@ -94,15 +118,19 @@ Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' 
    the likely fit.
    **At the live demo, make the GitHub repo public**, but only after checking the code and the whole
    git history for secrets, and after adding a screenshot and the live link to the README.
-4. **Next feature: post-game "where your better twin differed"** (MVP item 4): after a game, the 3
-   moments where the +200 twin would have played differently. Stockfish may judge, never pick.
+4. **Founder + friends test the after-game review**: are the sentences right and clear? Is "Try again" useful?
+   Known gaps: the explanation rules don't know pins, skewers or trapped pieces (they fall back to "This loses
+   your bishop within a few moves" or the winning-chances sentence); the stateless review endpoint could be fed
+   moves from a live game elsewhere (fair-play gap: fix before the public live demo, e.g. signed games); a review
+   holds the shared Stockfish for ~2 s, so other players' +100/+200 moves wait.
+5. **Next feature: accounts, saved games, progress chart** (MVP item 5).
 
 Remaining MVP checklist (one at a time, in order):
 1. Username import + Style Report + shareable card ← done 2026-12-10
 2. Twin bot at your rating (opening book + Maia-2) ← done 2026-12-10
 3. +100 / +200 levels ← done 2026-12-10 (Maia-2 rating + 100/200 + Stockfish safety check; Clean Twin not yet)
-4. Post-game "where your better twin differed" (top 3 moments) ← next feature
-5. Accounts, saved games, progress chart
+4. Post-game "where your better twin differed" (top 3 moments) ← done 2026-12-11
+5. Accounts, saved games, progress chart ← next feature
 6. Move-match % on every twin ← done 2026-12-10 (measured in the background when a twin is opened)
 
 ## Stack (stick to this)
@@ -151,7 +179,10 @@ Level strength (bot vs bot): `api\.venv\Scripts\python scripts/level_match.py ch
 (`--compare ladder` for +100 vs Twin and +200 vs +100). Add `--levels` to the move-match command to measure
 +100 / +200 with and without the safety check (needs Stockfish, ~4 min).
 Browser check: `api\.venv\Scripts\python scripts/ui_check.py chesscom Gamersweez --phone --out <folder>`
-(backend + website running; `--black` to play Black, `--smart` for a test player that reaches promotions).
+(backend + website running; `--black` to play Black, `--smart` for a test player that reaches promotions,
+`--resign-after N` to resign early; every run also checks the after-game review, Try again and Play on).
+Review check: `api\.venv\Scripts\python scripts/review_check.py chesscom Gamersweez` (backend running; the friend's
+game must give 48.Rh7 as a moment).
 
 ## Gotchas
 
@@ -178,6 +209,10 @@ Browser check: `api\.venv\Scripts\python scripts/ui_check.py chesscom Gamersweez
   `STOCKFISH_PATH`. Without it, +100 / +200 still play, unchecked.
 - `scrollIntoView` scrolls the whole page too, not just the nearest box: it made the board jump after
   every move. To scroll inside a box, set that box's `scrollTop`.
+- Pages stream in (Suspense): the finished part sits hidden in the page before it's shown. Browser checks must wait
+  for a *visible* element (`offsetParent !== null`), or they click a hidden copy.
+- The Windows console (cp1251) can't print "→": check scripts call `sys.stdout.reconfigure(encoding="utf-8")`.
+- Next.js 16 `next dev` writes to `.next/dev`, so `npm run build` can run while the dev server is up.
 - Headless Edge screenshots can't go below ~500 px wide (pages look cut off). For phone checks use
   `scripts/ui_check.py --phone`, which emulates a real 390 px screen.
 
@@ -222,3 +257,9 @@ Browser check: `api\.venv\Scripts\python scripts/ui_check.py chesscom Gamersweez
   (Lichess formula) vs the best candidate by 15+ points (+100, "blunder") or 10+ points (+200, "mistake").
   The twin samples the rest by Maia probability (if only <2% moves pass, the likeliest of them). Twin
   stays pure; book moves unchecked. The move detail says how many ideas the check skipped.
+- 2026-12-11: After-game review (founder's request after friend feedback). "Try again" = puzzle on the moment's
+  position, then "Play on from here" (founder's choice). Sentences by fixed rules, not an AI (free, can't invent
+  chess facts). A moment = your move lost 5+ points of winning chances and Twin +200's most likely move (Maia-2
+  +200 with the +200 safety check, no book) is different and 5+ points better; max 3, biggest first. Winning
+  chances (%) are the main number; the engine score in pawns is shown small, from your side. After "Play on",
+  the review covers only the moves after the restart point. Resign needs two taps.
