@@ -6,7 +6,7 @@ colorTo: gray
 sdk: docker
 app_port: 7860
 pinned: false
-short_description: Backend of Doppelganger, the chess twin built from your games
+short_description: Backend of Doppelganger, a chess twin of you
 ---
 
 # Doppelganger API
