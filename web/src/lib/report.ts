@@ -67,10 +67,19 @@ export type ReportResult = { ok: true; report: Report } | { ok: false; status: n
 /** Where the Python backend runs (server side only). */
 export const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
 
+/** Keys for the live backend's locks, added on the server only (the browser never sees them):
+ * API_KEY is the backend's own key; HF_TOKEN gets through to a private Hugging Face Space. */
+export function apiHeaders(extra?: HeadersInit): Headers {
+  const headers = new Headers(extra);
+  if (process.env.API_KEY) headers.set("X-Api-Key", process.env.API_KEY);
+  if (process.env.HF_TOKEN) headers.set("Authorization", `Bearer ${process.env.HF_TOKEN}`);
+  return headers;
+}
+
 export async function fetchReport(platform: Platform, username: string): Promise<ReportResult> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}/report/${platform}/${encodeURIComponent(username)}`);
+    response = await fetch(`${API_URL}/report/${platform}/${encodeURIComponent(username)}`, { headers: apiHeaders() });
   } catch {
     return {
       ok: false,

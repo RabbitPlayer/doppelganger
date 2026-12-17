@@ -2,10 +2,12 @@
 Checks that every twin move is legal and labelled, and that games run to the end.
 
 Usage (from api/, with the backend running):  .venv\\Scripts\\python scripts/play_check.py chesscom Gamersweez
+Add --live to play against the live server (settings from live.env, see live.py).
 """
 
 from __future__ import annotations
 
+import argparse
 import random
 import sys
 import time
@@ -13,6 +15,8 @@ from collections import Counter
 
 import chess
 import httpx
+
+import live
 
 API = "http://127.0.0.1:8000"
 
@@ -44,7 +48,7 @@ def play(client: httpx.Client, platform: str, username: str, speed: str, level: 
 
 
 def main(platform: str, username: str) -> None:
-    with httpx.Client(timeout=120) as client:
+    with httpx.Client(timeout=120, headers=live.headers()) as client:
         info = client.get(f"{API}/twin/{platform}/{username}").raise_for_status().json()
         print(f"{username}: {info['games']} games, time controls:",
               ", ".join(f"{s['label']} {s['rating']}" for s in info["speeds"]))
@@ -58,4 +62,11 @@ def main(platform: str, username: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    parser = argparse.ArgumentParser()
+    parser.add_argument("platform")
+    parser.add_argument("username")
+    parser.add_argument("--live", action="store_true", help="play against the live server")
+    args = parser.parse_args()
+    if args.live:
+        API = live.use()
+    main(args.platform, args.username)

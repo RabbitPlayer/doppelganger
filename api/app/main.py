@@ -4,14 +4,16 @@ Run it from the api/ folder:   .venv\\Scripts\\python -m uvicorn app.main:app --
 Then open http://localhost:8000/docs to try it in the browser.
 """
 
+import hmac
 import os
 import threading
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .importers import PlayerNotFound, SiteError, load_games
@@ -25,6 +27,8 @@ judge = shared_judge()
 signer = GameSigner.from_env()  # stamps every game played here (fair play: see twin/signing.py)
 NOT_SIGNED = "This game wasn't played against your twin here, so it can't go on or be reviewed. Start a new game."
 NOT_REVIEWED = "This position isn't from one of your reviewed games."
+API_KEY = os.environ.get("API_KEY") or None  # the live server's lock (see check_key below); unset on your PC
+LOCKED = "This server only answers the Doppelganger website."
 
 
 @asynccontextmanager
@@ -42,6 +46,17 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def check_key(request: Request, call_next):
+    """The lock. With API_KEY set (the live server), every call except /health must carry it in the X-Api-Key
+    header. Only the website's server knows it, so nobody can use the backend directly."""
+    if API_KEY and request.url.path != "/health":
+        given = request.headers.get("x-api-key", "")
+        if not hmac.compare_digest(given.encode(), API_KEY.encode()):
+            return JSONResponse({"detail": LOCKED}, status_code=401)
+    return await call_next(request)
 
 # One import at a time, so we never hit Lichess or Chess.com with parallel requests.
 _import_lock = threading.Lock()

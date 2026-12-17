@@ -1,0 +1,11 @@
+# Kept out of the server package (see Dockerfile): local-only folders and files.
+.venv
+cache
+models
+engines
+**/__pycache__
+.pytest_cache
+tests
+scripts
+requirements-dev.txt
+pytest.ini

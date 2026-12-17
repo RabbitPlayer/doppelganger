@@ -92,6 +92,32 @@ From `api/`, with `.venv\Scripts\python`:
   website in a hidden Edge browser, then check the after-game review, a "Try again" move and "Play on"
   (backend and website must be running; `--resign-after 15` resigns early, `--black` plays Black).
 
+## Put it online
+
+The live demo runs in two places: the website on **Vercel** (free plan) and the backend on a private
+**Hugging Face Docker Space** (free "CPU basic" hardware; creating Docker Spaces needs the PRO plan). Visitors
+only talk to Vercel. Vercel's server calls the backend with two keys, so nobody can use the backend directly.
+
+| Where | Setting | What it is |
+| --- | --- | --- |
+| Space secrets | `API_KEY` | The backend answers only calls carrying it (`X-Api-Key` header); `/health` stays open. |
+| Space secrets | `GAME_SECRET` | Signs every game played against a twin (fair play). |
+| Vercel variables | `API_URL` | The Space's address, e.g. `https://yourname-doppelganger-api.hf.space`. |
+| Vercel variables | `API_KEY` | The same key as the Space's. |
+| Vercel variables | `HF_TOKEN` | A Hugging Face token that may only *read* this Space (the Space is private). |
+| Vercel variables | `SITE_URL` | The website's own address, for link previews. |
+
+Secrets never go into code or git. On the developer's PC they live in `C:\Users\<you>\.doppelganger\live.env`,
+outside the project folder (see `api/scripts/live.py`).
+
+- **Backend:** commit, then from `api/` run `.venv\Scripts\python scripts/deploy_space.py`. It sends the committed
+  `api/` folder ([`api/README.md`](api/README.md) holds the Space's settings) and the Space rebuilds from
+  `api/Dockerfile`: Python 3.12, CPU-only PyTorch, the official Linux Stockfish 19 (checked by its SHA-256) and the
+  Maia-2 model files. `--status` and `--logs build` (or `run`) show how it's going.
+- **Website:** every push to `main` on GitHub makes Vercel rebuild the site.
+- **Checks on the live server:** add `--live` to `scripts/play_check.py` and `scripts/review_check.py`, and run
+  `scripts/ui_check.py` with `--site <live link>`.
+
 ## Sharing
 
 Every report has a **Download image** button (a 1200×630 card) and a **Copy link** button. Pasting the

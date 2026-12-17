@@ -1,6 +1,6 @@
 // Shapes of the twin data the Python backend (api/app/twin/) sends back.
 
-import { API_URL, type Platform } from "./report";
+import { API_URL, apiHeaders, type Platform } from "./report";
 
 export type LevelKey = "twin" | "plus100" | "plus200";
 
@@ -69,7 +69,7 @@ export type TwinInfoResult = { ok: true; info: TwinInfo } | { ok: false; status:
 export async function fetchTwinInfo(platform: Platform, username: string): Promise<TwinInfoResult> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}/twin/${platform}/${encodeURIComponent(username)}`);
+    response = await fetch(`${API_URL}/twin/${platform}/${encodeURIComponent(username)}`, { headers: apiHeaders() });
   } catch {
     return {
       ok: false,
@@ -87,7 +87,7 @@ export async function fetchTwinInfo(platform: Platform, username: string): Promi
 /** Forward a request from the browser to the Python backend and pass its answer straight back. */
 export async function forwardToApi(path: string, init?: RequestInit): Promise<Response> {
   try {
-    const response = await fetch(`${API_URL}${path}`, init);
+    const response = await fetch(`${API_URL}${path}`, { ...init, headers: apiHeaders(init?.headers) });
     return new Response(await response.text(), {
       status: response.status,
       headers: { "Content-Type": "application/json" },

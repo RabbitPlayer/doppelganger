@@ -132,6 +132,20 @@ Docker Spaces need PRO, $9/month; if so, pay for PRO rather than Fly.io / Railwa
 - Commits now use the GitHub no-reply email (repo-local `git config user.email`). Before the repo goes public:
   rewrite the history to that email and remove PLAN.md from it (keep PLAN.md only on the founder's PC,
   git-ignored), then ask the founder once more before the force push.
+- Step 3, backend lock (test-first, `api/tests/test_lock.py`): with `API_KEY` set, every call except `/health` needs
+  the `X-Api-Key` header (else 401 "This server only answers the Doppelganger website."); without `API_KEY` (your PC)
+  nothing changes. The website's server adds `X-Api-Key` (env `API_KEY`) and `Authorization: Bearer` (env `HF_TOKEN`,
+  for the private Space) in `apiHeaders()` (`web/src/lib/report.ts`). Checked on the PC: no key / wrong key 401, right
+  key 200; `ui_check.py --phone` full game through the locked setup. 153 pytest tests.
+- Step 4, server package: `api/Dockerfile` (python:3.12-slim; torch 2.8.0 from the CPU-only index; Stockfish sf_19
+  `stockfish-linux-x86-64-universal.tar.gz`, SHA-256 `9defc0d4…611f` from GitHub's asset digest, to
+  `/usr/local/bin/stockfish`; Maia-2 files downloaded at build time before the code is copied; user 1000; port 7860),
+  `api/.dockerignore`, `api/README.md` (the Space's settings block). Hugging Face builds it (no Docker on the PC).
+- Live settings on the founder's PC: `C:\Users\Home\.doppelganger\live.env` (outside the repo: SPACE, API_URL,
+  API_KEY, GAME_SECRET, HF_DEPLOY_TOKEN, HF_TOKEN). Never print, read aloud or commit its values. `api/scripts/live.py`
+  reads it; `deploy_space.py` sends the committed `api/` tree to the Space as one new commit (git commit-tree, no project
+  history), passing the token to git through environment config; `--status`, `--logs build|run`. `play_check.py` and
+  `review_check.py` take `--live`.
 
 ### Next steps (in order)
 
@@ -185,7 +199,7 @@ Remaining MVP checklist (one at a time, in order):
 | Judge engine | Stockfish 19, server side only (`api/engines/`, git-ignored); judges +100/+200 candidates |
 | Game import | Lichess API, Chess.com PubAPI |
 | Database + login | Supabase (later) |
-| Hosting | Vercel (web) + Modal / Railway / Fly.io (Python) |
+| Hosting | Vercel (web, free Hobby) + Hugging Face Docker Space (Python, CPU basic, private; needs PRO) |
 | Payments | Stripe (later, at beta) |
 | Analytics | PostHog (later) |
 
