@@ -173,7 +173,7 @@ Docker Spaces need PRO, $9/month; if so, pay for PRO rather than Fly.io / Railwa
   fresh **public** https://github.com/RabbitPlayer/doppelganger got the clean history (checked logged out: old commit
   codes 422, PLAN.md 404). Vercel must be reconnected to the new repo (Settings > Git), or pushes won't redeploy.
 
-### Session 7 (2026-12-17): feedback from 3 users, in progress
+### Session 7 (2026-12-17 to 18): feedback from 3 users, in progress (items 1-3 done and live, 5 half done, 4 not started)
 
 Founder's list (order 1, 2, 3, 5, 4; plan approved): 1 twin shuffles pieces back and forth, 2 twin too strong for
 low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU / EN).
@@ -215,11 +215,46 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   first time while Maia-2 loads, then 5.8 s); `ui_check.py --site` desktop White + phone Black pass; the live report shows
   the section (first scan on the Space ~1 min, then 1-2 s from the saved result). Cards and the card line were checked on the
   PC with a made-up saved result (the founder's newest 20 games have no brilliant move).
+- Item 5, live move ratings: **server part done, website part not started** (stopped 2026-12-18, founder's request).
+  - Done (commit `792011d`, pushed to GitHub, **not deployed to the Space**; the live Space still runs `42fe0d6`, items 1-3):
+    `POST /twin/{site}/{user}/rate` with `{speed, moves, plies?, token}` -> `{status: ok | no_engine | engine_failed,
+    ratings: [{ply, label, symbol}]}`. Same stamp rules as the review (`_game_for_review`: a token for the whole game or for
+    the game before your last move); labels only, never a better move. `TwinService.rate()` calls `rate_game` with both
+    colours at the twin's rating (as the review's highlights do, so badges and review agree). `ScoreCache`
+    (`move_ratings.py`) now wraps the service's engine: 20,000 positions for all players; the safety check's
+    `score_moves` and a stopped engine's None aren't remembered. Tests: `tests/test_live_ratings.py` (9) and
+    `test_friend_game_live_badges_agree_with_the_review` (real Stockfish; the review after rating every move < 5 s).
+    216 pytest tests pass. Deploying it alone would be harmless (nothing calls it yet), but ship it with the website part.
+  - Left (website), in this order:
+    1. `web/src/lib/ratings.ts`: label type, look per label (Brilliant !! `#0e7490`, Great ! `#2563c9`, Best ★ ink,
+       Good ✓ muted, Inaccuracy ?! `#a16207`, Mistake ? `#d9480f`, Blunder ?? `#b91c1c`; the marks keep them apart for
+       colour-blind players) and `fetchRatings(platform, username, speed, moves, plies, token)`.
+    2. `web/src/app/api/twin/[platform]/[username]/rate/route.ts`: a POST forwarder like `review/route.ts`.
+    3. `TwinGame.tsx`: a "Show move ratings" switch (off by default) under the board, with one line explaining the labels.
+       Ratings kept by ply; reset on New game; on Play on keep plies before the restart. When the switch is on, ask for
+       every ply not asked yet, with the current token (after your move the token is from before it, which the server
+       accepts); ignore answers from an older game (`gameId`); on `engine_failed` / network errors ask again next move.
+    4. `MoveList.tsx`: the mark next to each rated move (with the label as `aria-label` / `title`).
+    5. `PlayBoard.tsx`: optional `badge` prop drawn in the corner of the last move's square with react-chessboard's
+       `squareRenderer`. That replaces the square's default div, so it must reapply `squareStyles[square]` itself
+       (last move, check, selection). Size it in `cqw` (the board box is a `@container`).
+    6. tsc + lint + `npm run build`; `ui_check.py` desktop + phone (add: switch on, badges appear on the board and in
+       the move list, review still agrees); deploy the Space, wait for it, then push; live checks; docs + CLAUDE.md.
 - `deploy_space.py` fix: after the history rewrite the local repo shares no commit with the Space, and HF's server hung
   up on git's long "have" list; it now fetches with `fetch.negotiationAlgorithm=noop`.
 
 ### Next steps (in order)
 
+0. **Finish session 7** (founder's list, order 1, 2, 3, 5, 4; plan in the session-7 notes above):
+   - Item 5 website part (the 6 steps under "Item 5" above), then ship it with the server part.
+   - Item 4, Russian (RU / EN switch, default = browser language; report, game, review, card, badges, backend sentences;
+     no i18n package, plain word lists; move notation stays Nf3). **Ask the founder first:** our fonts (Bricolage
+     Grotesque, Public Sans) have no Cyrillic, so add a free (OFL) Cyrillic font and show a screenshot before using it;
+     can a native speaker check the Russian before it goes live?
+   - Still not asked: may we use the 220-rated user's username for the item 2 calibration (it was done without it)?
+   - Small bug found 2026-12-18, not fixed: the move-match cache file name (`quality_file` in `app/twin/evaluate.py`)
+     is built from the username before any check, and `GET /twin/{site}/{user}/quality` doesn't check `USERNAME_RE`
+     (the brilliant-move endpoint does). Fix test-first like `test_brilliant_moves_endpoint`.
 1. **Founder re-tests** the fixes: play Twin +200 again (is it now a fair challenge, too hard, still
    human?) and check on a phone that the board stays still. Then **test with friends**: the Style Report
    *and* the twin (a game each). Note what is confusing; fix wording or bugs before building anything new.
