@@ -105,7 +105,7 @@ only talk to Vercel. Vercel's server calls the backend with two keys, so nobody 
 | Vercel variables | `API_URL` | The Space's address, e.g. `https://yourname-doppelganger-api.hf.space`. |
 | Vercel variables | `API_KEY` | The same key as the Space's. |
 | Vercel variables | `HF_TOKEN` | A Hugging Face token that may only *read* this Space (the Space is private). |
-| Vercel variables | `SITE_URL` | The website's own address, for link previews. |
+| Vercel variables | `SITE_URL` | Optional: your own domain, for link previews. Without it, Vercel's production address is used. |
 
 Secrets never go into code or git. On the developer's PC they live in `C:\Users\<you>\.doppelganger\live.env`,
 outside the project folder (see `api/scripts/live.py`).
