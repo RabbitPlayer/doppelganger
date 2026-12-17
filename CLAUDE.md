@@ -2,7 +2,7 @@
 
 A chess web app that builds a bot from your own games ("your twin"), then lets you play
 stronger versions of yourself (+100, +200 Elo, "Clean Twin" without your blunders).
-Tagline: **"Beat the better version of yourself."** Full research brief: `PLAN.md`.
+Tagline: **"Beat the better version of yourself."** Full research brief: `PLAN.md` (private: only on the founder's PC, git-ignored, not in the repo).
 
 ## Goals
 
@@ -62,7 +62,7 @@ Gate to pass before the MVP phase (from PLAN.md): Style Report on real players' 
 - Stockfish 19 installed (81 MB, founder approved) in `api/engines/` (git-ignored). The play page explains
   the safety check; a move's note says when the check skipped Maia ideas. Replies stay under 0.2 s.
 - New: `api/scripts/level_match.py` (bot vs bot between levels), `evaluate.py --levels`. Tests: 62 pytest
-  tests (Stockfish tests skip if the engine is missing). All commits pushed (last: `e6a7d1f`).
+  tests (Stockfish tests skip if the engine is missing). All commits pushed.
 - Workflow: the founder installed the **superpowers** plugin; this session used its systematic-debugging
   (reproduce first, then fix) and test-first steps.
 - At the end of the session Claude Code stopped the backend because the PC ran low on memory (Maia-2 +
@@ -95,7 +95,7 @@ Spec `docs/superpowers/specs/2026-12-11-after-game-review-design.md`, plan `docs
   an even trade (Nxd5 exd5) was called "can take it for free" and a recapture a "missed win" (sentences now count
   what your own move captured); a draw a player could only *claim* was scored as a finished draw (now only real
   threefold / 50-move draws); a fork of two rooks said "your rook and your rook" (now "both your rooks").
-  Friend's game still gives 48.Rh7, 12.Bb5+, 8.e5. Branch merged into main and pushed (last: `c6eff3a`).
+  Friend's game still gives 48.Rh7, 12.Bb5+, 8.e5. Branch merged into main and pushed.
 - Workflow: the founder also installed the **ECC** plugin (everything-claude-code: many skills, agents and hooks)
   on 2026-12-12; not used yet. One of its hooks asks Claude to state the request before its first shell command.
 

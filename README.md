@@ -133,4 +133,4 @@ environment variable (e.g. `https://your-domain.com`) so previews point to the r
 
 - Game downloads are cached for one hour in `api/cache/`, so reloading a report is fast.
 - We send a User-Agent and make one request at a time to respect Lichess and Chess.com rate limits.
-- See `PLAN.md` for the full product plan and `CLAUDE.md` for working rules.
+- `CLAUDE.md` has the working rules and decisions (the founder's product plan, `PLAN.md`, is private).

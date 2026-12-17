@@ -22,3 +22,5 @@ cache/
 api/models/
 # Stockfish engine (GPL-3, server only), downloaded from the official release
 api/engines/
+# Private product plan (business research), kept on the founder's PC only
+PLAN.md
