@@ -60,7 +60,7 @@ class Moment:
 
 @dataclass
 class Review:
-    status: str  # "ok", or "no_engine" (Stockfish isn't installed on the server)
+    status: str  # "ok", "no_engine" (Stockfish isn't installed on the server) or "engine_failed" (it stopped)
     better_elo: int  # Twin +200's rating
     moments: list[Moment]
 
@@ -141,7 +141,7 @@ def review_game(
     better_elo = twin.elo(BETTER_LEVEL)
     drops = score_game(moves, you, judge, from_ply)
     if drops is None:
-        return Review("no_engine", better_elo, [])
+        return Review("engine_failed", better_elo, [])
     moments: list[Moment] = []
     for d in drops:
         if len(moments) == MAX_MOMENTS:
@@ -154,7 +154,7 @@ def review_game(
         after.push_uci(better)
         ev = _score(after, judge)
         if ev is None:
-            return Review("no_engine", better_elo, [])
+            return Review("engine_failed", better_elo, [])
         better_cp = -ev.cp
         if win_pct(better_cp) < win_pct(d.cp_after) + MIN_GAIN:
             continue

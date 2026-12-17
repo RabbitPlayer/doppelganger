@@ -99,6 +99,18 @@ Spec `docs/superpowers/specs/2026-12-11-after-game-review-design.md`, plan `docs
 - Workflow: the founder also installed the **ECC** plugin (everything-claude-code: many skills, agents and hooks)
   on 2026-12-12; not used yet. One of its hooks asks Claude to state the request before its first shell command.
 
+### Done in session 5 (2026-12-17): small leftover bugs
+
+- Stockfish crashing mid-review now says "The chess engine stopped while checking your game" with a Try again button
+  (review status `engine_failed`; `no_engine` now only means it isn't installed). A failed "Try again" move says
+  "Please try again" (the engine restarts on the next question).
+- Engine-score line says "+ is good for you, − is good for your twin"; mate scores read "mate for you" / "mate for
+  your twin".
+- Resign: only the newest "Tap again to resign" can time out (an older 3-s timer no longer cancels it).
+- Promotion picker sizes itself to the board (container-query units), so it fits the 200 px review-card board.
+  Checked by build only, not yet seen in a browser on a card.
+- Tests: 115 pytest tests.
+
 ### Next steps (in order)
 
 1. **Founder re-tests** the fixes: play Twin +200 again (is it now a fair challenge, too hard, still
@@ -130,10 +142,8 @@ Spec `docs/superpowers/specs/2026-12-11-after-game-review-design.md`, plan `docs
    your bishop within a few moves" or the winning-chances sentence); the stateless review endpoint could be fed
    moves from a live game elsewhere (fair-play gap: fix before the public live demo, e.g. signed games); a review
    holds the shared Stockfish for ~2 s, so other players' +100/+200 moves wait.
-   Small known bugs (deferred from the final review): the promotion picker spills past the small board on a review
-   card (desktop); an old 3-s Resign timer can cancel a fresh "Tap again to resign"; if Stockfish crashes mid-review
-   the page says it "isn't installed"; the engine-score line doesn't say "+ is good for you" and mate scores read
-   oddly; `/review/try` judges *any* position and move, so it is part of the fair-play gap too.
+   `/review/try` judges *any* position and move, so it is part of the fair-play gap too.
+   The 4 small bugs deferred from the final review were fixed on 2026-12-17 (see "Session 5" above).
 5. **Next feature: accounts, saved games, progress chart** (MVP item 5).
 
 Remaining MVP checklist (one at a time, in order):

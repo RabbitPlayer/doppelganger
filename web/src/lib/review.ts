@@ -20,7 +20,8 @@ export type Moment = {
   explanation: string;
 };
 
-export type Review = { status: "ok" | "no_engine"; better_elo: number; moments: Moment[] };
+// no_engine: Stockfish isn't installed on the server. engine_failed: it stopped mid-review (trying again helps).
+export type Review = { status: "ok" | "no_engine" | "engine_failed"; better_elo: number; moments: Moment[] };
 
 export type TryResult = {
   san: string;
@@ -30,9 +31,9 @@ export type TryResult = {
   message: string;
 };
 
-/** Engine score in pawns from your side, e.g. "+5.8", "−0.3", or "mate" when someone has a forced mate. */
+/** Engine score in pawns from your side, e.g. "+5.8", "−0.3", or "mate for you" when someone has a forced mate. */
 export function pawns(cp: number): string {
-  if (Math.abs(cp) >= 99_000) return cp > 0 ? "you mate" : "your twin mates";
+  if (Math.abs(cp) >= 99_000) return cp > 0 ? "mate for you" : "mate for your twin";
   const value = (Math.abs(cp) / 100).toFixed(1);
   if (value === "0.0") return "0.0"; // no "−0.0"
   return cp > 0 ? `+${value}` : `−${value}`;

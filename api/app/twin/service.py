@@ -175,8 +175,8 @@ class TwinService:
             result = try_move(fen, move, played, self.judge)
         except ValueError as exc:
             raise BadMove(str(exc)) from exc
-        if result is None:
-            raise NoEngine("The review needs the chess engine on the server.")
+        if result is None:  # installed, but it stopped (crashed); it starts again on the next question
+            raise NoEngine("The chess engine stopped while checking your move. Please try again.")
         return result
 
     def _replay(self, moves: list[str]) -> chess.Board:

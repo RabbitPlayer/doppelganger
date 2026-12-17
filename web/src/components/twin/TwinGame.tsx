@@ -58,6 +58,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
   const [round, setRound] = useState(0); // a new number for every game (and every "play on"): resets the review
   const [fromPly, setFromPly] = useState(0); // after "play on": where the new part of the game starts
   const [resignAsk, setResignAsk] = useState(false); // Resign needs a second tap
+  const resignTimer = useRef<ReturnType<typeof setTimeout> | null>(null); // only the newest ask may time out
   const boardBox = useRef<HTMLDivElement>(null);
 
   const speedInfo = info.speeds.find((s) => s.speed === speed) ?? info.speeds[0];
@@ -115,9 +116,10 @@ export function TwinGame({ info }: { info: TwinInfo }) {
   }
 
   function resign() {
+    if (resignTimer.current) clearTimeout(resignTimer.current); // an older ask's timer must not cancel this one
     if (!resignAsk) {
       setResignAsk(true);
-      setTimeout(() => setResignAsk(false), 3000);
+      resignTimer.current = setTimeout(() => setResignAsk(false), 3000);
       return;
     }
     gameId.current += 1; // ignore a twin move that's still on its way

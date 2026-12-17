@@ -174,6 +174,23 @@ def test_try_move_without_engine_is_503(client):
     assert response.json()["detail"] == "The review needs the chess engine on the server."
 
 
+class _BrokenJudge:
+    """Stockfish is installed but stops answering (crashed)."""
+
+    def evaluate(self, fen, depth):
+        return None
+
+    def score_moves(self, fen, moves, depth):
+        return None
+
+
+def test_try_move_when_engine_fails_says_try_again(monkeypatch, tmp_path):
+    client = review_client(monkeypatch, tmp_path, _BrokenJudge())
+    response = client.post("/twin/lichess/tester/review/try", json={"fen": F48, "move": "c5b6", "played": "g7h7"})
+    assert response.status_code == 503
+    assert "try again" in response.json()["detail"].lower()
+
+
 @pytest.mark.parametrize("fen, move", [("not a position", "e2e4"), (F48, "g7a1")])
 def test_try_move_rejects_bad_input(monkeypatch, tmp_path, fen, move):
     client = review_client(monkeypatch, tmp_path, ScriptedJudge())

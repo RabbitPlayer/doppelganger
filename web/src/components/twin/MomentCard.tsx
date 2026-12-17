@@ -119,7 +119,7 @@ export function MomentCard({ moment, index, platform, username, you, onPlayOn }:
           <Chances before={moment.win_before} after={played.win} better={better.win} />
           <p className="text-xs text-muted">
             Winning chances come from a chess engine&apos;s score: how often a player in your spot would win. Engine
-            score in pawns, from your side: {pawns(moment.cp_before)} before, {pawns(played.cp)} after your move,{" "}
+            score in pawns (+ is good for you, − is good for your twin): {pawns(moment.cp_before)} before, {pawns(played.cp)} after your move,{" "}
             {pawns(better.cp)} after Twin +200&apos;s.
           </p>
 

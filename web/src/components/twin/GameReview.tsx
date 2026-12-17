@@ -85,6 +85,17 @@ export function GameReview({ platform, username, speed, you, game, fromPly, onPl
   }
 
   const { review } = state;
+  if (review.status === "engine_failed") {
+    return (
+      <section id="game-review" className="mt-6">
+        <h2 className="font-display text-2xl font-bold">Game review</h2>
+        <p className="mt-1 text-sm">The chess engine stopped while checking your game.</p>
+        <button type="button" onClick={retry} className="mt-2 text-sm font-semibold underline">
+          Try again
+        </button>
+      </section>
+    );
+  }
   if (review.status === "no_engine") {
     return (
       <section id="game-review" className="mt-6">

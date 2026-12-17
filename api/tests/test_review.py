@@ -105,9 +105,11 @@ class NoEngine:
         return None
 
 
-def test_no_engine_gives_status_no_engine():
+def test_engine_failing_mid_review_gives_status_engine_failed():
+    # The service only calls review_game when Stockfish is installed, so no answer means it stopped
+    # (crashed, killed): not "no_engine". The page offers to try again.
     review = review_game(MOVES, chess.WHITE, TWIN, FakeMaia(), NoEngine())
-    assert review.status == "no_engine" and review.moments == []
+    assert review.status == "engine_failed" and review.moments == []
 
 
 # Puzzle tries: the friend's position before 48.Rh7 (White to move, winning).

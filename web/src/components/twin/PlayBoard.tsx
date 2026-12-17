@@ -107,7 +107,9 @@ export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove
   }, [lastMove, view, selected]);
 
   return (
-    <div className="relative w-full">
+    // @container: the promotion picker sizes itself to the board (cqw = 1% of the board's width), so it also
+    // fits the small boards on review cards.
+    <div className="@container relative w-full">
       <Chessboard
         options={{
           id,
@@ -129,24 +131,27 @@ export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove
       />
       {promotion && (
         <div className="absolute inset-0 flex items-center justify-center rounded-[10px] bg-ink/55">
-          <div className="rounded-xl bg-paper p-4 text-center shadow-xl">
-            <p className="font-semibold">Promote your pawn to:</p>
-            <div className="mt-3 flex gap-2">
+          <div className="rounded-xl bg-paper p-[min(1rem,3cqw)] text-center shadow-xl">
+            <p className="text-sm font-semibold @min-[320px]:text-base">Promote your pawn to:</p>
+            <div className="mt-[min(0.75rem,2cqw)] flex gap-[min(0.5rem,1.5cqw)]">
               {PROMOTION_PIECES.map((p) => (
                 <button
                   key={p.piece}
                   type="button"
                   onClick={() => tryMove(promotion.from, promotion.to, p.piece)}
-                  className="flex h-16 w-16 flex-col items-center justify-center rounded-lg border-2 border-ink/20 hover:border-ink"
+                  aria-label={p.name}
+                  className="flex size-[min(4rem,18cqw)] flex-col items-center justify-center rounded-lg border-2 border-ink/20 hover:border-ink"
                 >
-                  <span className="text-3xl leading-none" aria-hidden="true">
+                  <span className="text-[min(1.875rem,10cqw)] leading-none" aria-hidden="true">
                     {you === "w" ? p.white : p.black}
                   </span>
-                  <span className="text-xs">{p.name}</span>
+                  <span className="hidden text-xs @min-[320px]:block" aria-hidden="true">
+                    {p.name}
+                  </span>
                 </button>
               ))}
             </div>
-            <button type="button" onClick={() => setPromotionAsk(null)} className="mt-3 text-sm text-muted underline">
+            <button type="button" onClick={() => setPromotionAsk(null)} className="mt-[min(0.75rem,2cqw)] text-sm text-muted underline">
               Cancel
             </button>
           </div>
