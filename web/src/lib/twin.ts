@@ -61,6 +61,7 @@ export type TwinMove = {
   times_total: number | null;
   probability: number | null;
   skipped: number; // +100 / +200: Maia ideas the safety check ruled out
+  token: string; // the server's stamp for the game so far: send it with the next move and the review (fair play)
 };
 
 export type TwinInfoResult = { ok: true; info: TwinInfo } | { ok: false; status: number; message: string };

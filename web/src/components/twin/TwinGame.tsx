@@ -52,6 +52,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
   const [running, setRunning] = useState<Running | null>(null);
   const [fen, setFen] = useState(DEFAULT_POSITION);
   const [moves, setMoves] = useState<PlayedMove[]>([]);
+  const [token, setToken] = useState<string | null>(null); // the server's stamp from the twin's last move
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [end, setEnd] = useState<GameEnd | null>(null);
@@ -67,7 +68,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
   const you = running?.you ?? "w";
   const yourTurn = running !== null && end === null && !thinking && view.turn() === you;
 
-  async function askTwin(id: number, game: Running) {
+  async function askTwin(id: number, game: Running, lastToken: string | null) {
     setThinking(true);
     setError(null);
     const started = now();
@@ -76,7 +77,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
       const response = await fetch(`/api/twin/${platform}/${encodeURIComponent(username)}/move`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ speed: game.speed, level: game.level, moves: history }),
+        body: JSON.stringify({ speed: game.speed, level: game.level, moves: history, token: lastToken }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail ?? "The twin couldn't choose a move.");
@@ -89,6 +90,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
         promotion: twin.uci.slice(4) || undefined,
       });
       setMoves((prev) => [...prev, { san: move.san, uci: move.lan, by: "twin", source: twin.source, detail: twin.detail }]);
+      setToken(twin.token);
       setFen(chessRef.current.fen());
       setEnd(gameEnd(chessRef.current, game.you));
     } catch (err) {
@@ -106,13 +108,14 @@ export function TwinGame({ info }: { info: TwinInfo }) {
     setRunning(game);
     setFen(chessRef.current.fen());
     setMoves([]);
+    setToken(null);
     setEnd(null);
     setError(null);
     setThinking(false);
     setFromPly(0);
     setResignAsk(false);
     setRound((n) => n + 1);
-    if (side === "b") void askTwin(gameId.current, game);
+    if (side === "b") void askTwin(gameId.current, game, null);
   }
 
   function resign() {
@@ -129,7 +132,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
   }
 
   /** "Play on from here" in the review: the game again up to a moment, you to move, same settings. */
-  function playOn(ply: number) {
+  function playOn(ply: number, playOnToken: string) {
     if (!running) return;
     gameId.current += 1;
     const chess = new Chess();
@@ -140,6 +143,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
     chessRef.current = chess;
     setFen(chess.fen());
     setMoves(prefix);
+    setToken(playOnToken);
     setEnd(null);
     setError(null);
     setThinking(false);
@@ -158,7 +162,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
     setFen(chess.fen());
     const over = gameEnd(chess, running.you);
     setEnd(over);
-    if (!over) void askTwin(gameId.current, running);
+    if (!over) void askTwin(gameId.current, running, token);
   }
 
   const lastTwinMove = [...moves].reverse().find((m) => m.by === "twin");
@@ -229,7 +233,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
               {running && (
                 <button
                   type="button"
-                  onClick={() => void askTwin(gameId.current, running)}
+                  onClick={() => void askTwin(gameId.current, running, token)}
                   className="mt-2 font-semibold underline"
                 >
                   Try again
@@ -249,6 +253,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
               you={running.you}
               game={moves.map((m) => m.uci).join(" ")}
               fromPly={fromPly}
+              token={token}
               onPlayOn={playOn}
             />
           </div>

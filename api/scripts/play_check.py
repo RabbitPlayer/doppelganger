@@ -20,15 +20,16 @@ API = "http://127.0.0.1:8000"
 def play(client: httpx.Client, platform: str, username: str, speed: str, level: str, bot_color: bool, seed: int):
     rng = random.Random(seed)
     board, moves, sources, slowest = chess.Board(), [], Counter(), 0.0
+    token = None  # the server's stamp from the twin's last move (fair play: see app/twin/signing.py)
     while not board.is_game_over(claim_draw=True) and len(moves) < 400:
         if board.turn == bot_color:
             start = time.perf_counter()
-            reply = client.post(
-                f"{API}/twin/{platform}/{username}/move", json={"speed": speed, "level": level, "moves": moves}
-            )
+            body = {"speed": speed, "level": level, "moves": moves, "token": token}
+            reply = client.post(f"{API}/twin/{platform}/{username}/move", json=body)
             slowest = max(slowest, time.perf_counter() - start)
             reply.raise_for_status()
             data = reply.json()
+            token = data["token"]
             move = chess.Move.from_uci(data["uci"])
             assert move in board.legal_moves, f"illegal twin move {data}"
             assert data["source"] in ("book", "maia") and data["detail"], data

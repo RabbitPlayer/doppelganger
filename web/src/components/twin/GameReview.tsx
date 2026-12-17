@@ -15,11 +15,12 @@ type Props = {
   you: "w" | "b";
   game: string; // the finished game: UCI moves separated by spaces
   fromPly: number; // after "play on": only review your moves from here
-  onPlayOn: (ply: number) => void;
+  token: string | null; // the server's stamp from the twin's last move (the review only accepts games played here)
+  onPlayOn: (ply: number, playOnToken: string) => void;
 };
 
 /** After the game: "3 moments where your better twin played differently". */
-export function GameReview({ platform, username, speed, you, game, fromPly, onPlayOn }: Props) {
+export function GameReview({ platform, username, speed, you, game, fromPly, token, onPlayOn }: Props) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -35,6 +36,7 @@ export function GameReview({ platform, username, speed, you, game, fromPly, onPl
             you: you === "w" ? "white" : "black",
             moves: game ? game.split(" ") : [],
             from_ply: fromPly,
+            token,
           }),
         });
         const data = await response.json();
@@ -50,7 +52,7 @@ export function GameReview({ platform, username, speed, you, game, fromPly, onPl
     return () => {
       cancelled = true;
     };
-  }, [platform, username, speed, you, game, fromPly, attempt]);
+  }, [platform, username, speed, you, game, fromPly, token, attempt]);
 
   function retry() {
     setState({ kind: "loading" });

@@ -61,6 +61,10 @@ cd api
 
 Run the tests with `.venv\Scripts\python -m pytest` (from `api/`).
 
+**Fair play:** the server stamps every game it plays (a signature made with the `GAME_SECRET` setting), and the
+after-game review only accepts stamped games, so it can't be used on a game you're playing somewhere else. On your
+own computer you can leave `GAME_SECRET` unset (a random one is picked at each start); the live server must set it.
+
 **Terminal 2: website** (first time only: `cd web` then `npm install`)
 
 ```powershell
@@ -82,7 +86,8 @@ From `api/`, with `.venv\Scripts\python`:
 - `scripts/level_match.py chesscom Gamersweez`: bot-vs-bot games between levels, to see how much stronger they are.
 - `scripts/play_check.py chesscom Gamersweez`: play full games against a twin through the API.
 - `scripts/review_check.py chesscom Gamersweez`: review a test game (a real game against a twin, moves only)
-  through the API; it must find the 48.Rh7 blunder.
+  through the API; it must find the 48.Rh7 blunder. Start the backend and this script with the same `GAME_SECRET`
+  (PowerShell: `$env:GAME_SECRET = "local-check"`), since the review only accepts stamped games.
 - `scripts/ui_check.py chesscom Gamersweez --phone --out ../screenshots`: play a full game on the
   website in a hidden Edge browser, then check the after-game review, a "Try again" move and "Play on"
   (backend and website must be running; `--resign-after 15` resigns early, `--black` plays Black).

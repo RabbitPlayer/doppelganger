@@ -18,6 +18,8 @@ export type Moment = {
   drop: number; // points of winning chances your move lost
   kind: string;
   explanation: string;
+  play_on_token: string; // stamp for "Play on from here" (the game up to this moment)
+  try_token: string; // stamp for "Try again" on this position
 };
 
 // no_engine: Stockfish isn't installed on the server. engine_failed: it stopped mid-review (trying again helps).

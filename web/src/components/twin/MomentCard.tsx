@@ -23,7 +23,7 @@ type Props = {
   platform: string;
   username: string;
   you: "w" | "b";
-  onPlayOn: (ply: number) => void;
+  onPlayOn: (ply: number, playOnToken: string) => void;
 };
 
 function arrow(uci: string, color: string) {
@@ -47,7 +47,7 @@ export function MomentCard({ moment, index, platform, username, you, onPlayOn }:
       const response = await fetch(`/api/twin/${platform}/${encodeURIComponent(username)}/review/try`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fen: moment.fen, move: uci, played: played.uci }),
+        body: JSON.stringify({ fen: moment.fen, move: uci, played: played.uci, token: moment.try_token }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail ?? "Couldn't check that move.");
@@ -152,7 +152,7 @@ export function MomentCard({ moment, index, platform, username, you, onPlayOn }:
               </Button>
             )}
             {(mode.kind === "result" || mode.kind === "reveal") && (
-              <Button onClick={() => onPlayOn(moment.ply)} quiet>
+              <Button onClick={() => onPlayOn(moment.ply, moment.play_on_token)} quiet>
                 Play on from here
               </Button>
             )}

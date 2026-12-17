@@ -19,8 +19,12 @@ from .report import build_report
 from .twin.judge import shared_judge
 from .twin.maia import shared_maia
 from .twin.service import BadMove, NoEngine, TwinService
+from .twin.signing import GameKey, GameSigner
 
 judge = shared_judge()
+signer = GameSigner.from_env()  # stamps every game played here (fair play: see twin/signing.py)
+NOT_SIGNED = "This game wasn't played against your twin here, so it can't go on or be reviewed. Start a new game."
+NOT_REVIEWED = "This position isn't from one of your reviewed games."
 
 
 @asynccontextmanager
@@ -96,21 +100,37 @@ class MoveRequest(BaseModel):
     speed: str
     level: str = "twin"
     moves: list[str] = Field(default_factory=list, description="The game so far, in UCI (e.g. e2e4)")
+    token: str | None = Field(None, description="The token from the twin's last move (none at the start)")
+
+
+def _game_for_move(platform: str, username: str, body: MoveRequest) -> GameKey:
+    """The game this move belongs to. The moves before your last one must carry the server's token;
+    at the start (no moves, or only your first) a token is optional: without a fitting one, a new game begins."""
+    game = signer.check(body.token, platform, username, body.speed, body.moves[:-1])
+    if game is not None and game.level == body.level:
+        return game
+    if len(body.moves) <= 1:
+        return GameKey(signer.new_game_id(), platform, username, body.speed, body.level)
+    raise HTTPException(403, NOT_SIGNED)
 
 
 @app.post("/twin/{platform}/{username}/move")
 def twin_move(platform: str, username: str, body: MoveRequest):
-    """The twin's next move. The browser sends the whole game so far; nothing is stored here."""
+    """The twin's next move, with a token for the game so far. The browser sends the whole game and the
+    last token; nothing is stored here. Asking again in the same game gives the same move."""
     _check_platform(platform)
+    game = _game_for_move(platform, username, body)
     try:
-        choice = twin_service.move(platform, username, body.speed, body.level, body.moves)
+        choice = twin_service.move(
+            platform, username, body.speed, body.level, body.moves, rng=signer.rng(game, body.moves)
+        )
     except BadMove as exc:
         raise HTTPException(400, str(exc)) from exc
     except PlayerNotFound as exc:
         raise HTTPException(404, str(exc)) from exc
     except SiteError as exc:
         raise HTTPException(502, str(exc)) from exc
-    return asdict(choice)
+    return {**asdict(choice), "token": signer.sign(game, [*body.moves, choice.uci])}
 
 
 class ReviewRequest(BaseModel):
@@ -118,12 +138,27 @@ class ReviewRequest(BaseModel):
     you: Literal["white", "black"]  # the human's side
     moves: list[str] = Field(default_factory=list, description="The finished game, in UCI")
     from_ply: int = Field(0, ge=0, description="Review only your moves from this half-move on (after 'play on')")
+    token: str | None = Field(None, description="The token from the twin's last move")
+
+
+def _game_for_review(platform: str, username: str, body: ReviewRequest) -> GameKey:
+    """The game must have been played here: the token fits the whole game, or the game before your last
+    move (you gave mate, or resigned while your twin was thinking). A game of one move needs no token."""
+    for moves in (body.moves, body.moves[:-1]):
+        game = signer.check(body.token, platform, username, body.speed, moves)
+        if game is not None:
+            return game
+    if len(body.moves) <= 1:
+        return GameKey(signer.new_game_id(), platform, username, body.speed, "twin")
+    raise HTTPException(403, NOT_SIGNED)
 
 
 @app.post("/twin/{platform}/{username}/review")
 def twin_review(platform: str, username: str, body: ReviewRequest):
-    """After the game: the 3 moments where Twin +200 would have played differently. Nothing is stored."""
+    """After the game: the 3 moments where Twin +200 would have played differently. Nothing is stored.
+    Each moment carries tokens for "Play on from here" and "Try again"."""
     _check_platform(platform)
+    game = _game_for_review(platform, username, body)
     try:
         review = twin_service.review(platform, username, body.speed, body.you, body.moves, body.from_ply)
     except BadMove as exc:
@@ -132,19 +167,26 @@ def twin_review(platform: str, username: str, body: ReviewRequest):
         raise HTTPException(404, str(exc)) from exc
     except SiteError as exc:
         raise HTTPException(502, str(exc)) from exc
-    return asdict(review)
+    data = asdict(review)
+    for moment in data["moments"]:
+        moment["play_on_token"] = signer.sign(game, body.moves[: moment["ply"]])
+        moment["try_token"] = signer.sign_position(moment["fen"])
+    return data
 
 
 class TryRequest(BaseModel):
     fen: str = Field(description="The moment's position (before your move)")
     move: str = Field(description="The move you're trying, in UCI")
     played: str = Field(description="The move you played in the game, in UCI")
+    token: str | None = Field(None, description="The moment's try_token from the review")
 
 
 @app.post("/twin/{platform}/{username}/review/try")
 def twin_review_try(platform: str, username: str, body: TryRequest):
     """'Try again' on a review moment: is this move good, better than the game move, or still a mistake?"""
     _check_platform(platform)
+    if not signer.check_position(body.token, body.fen):
+        raise HTTPException(403, NOT_REVIEWED)
     try:
         result = twin_service.try_move(body.fen, body.move, body.played)
     except BadMove as exc:

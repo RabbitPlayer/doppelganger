@@ -111,6 +111,28 @@ Spec `docs/superpowers/specs/2026-12-11-after-game-review-design.md`, plan `docs
   Checked by build only, not yet seen in a browser on a card.
 - Tests: 115 pytest tests.
 
+### Session 6 (2026-12-17): live demo, in progress
+
+Plan approved by the founder (steps: secrets check → fair-play fix → backend lock → Dockerfile → accounts → backend
+live → website live → live tests → README). Founder's choices: backend on a Hugging Face Docker Space (its docs say
+Docker Spaces need PRO, $9/month; if so, pay for PRO rather than Fly.io / Railway / Render); website on Vercel (free).
+- Step 1, secrets check: all 40 commits and their messages scanned for keys, tokens, passwords, private keys and
+  database URLs: none. `.env`, `api/cache/` (other players' games), models and Stockfish were never committed.
+  Only the founder's own accounts and made-up test names appear.
+- Step 2, fair play (signed games), done test-first: `api/app/twin/signing.py`. Every twin move returns a `token`
+  (HMAC with `GAME_SECRET` over game id, player, time control, level and moves). The next move must bring the token
+  for the game before your last move (your first move needs none); the review accepts a token for the whole game
+  or for the game before your last move; each review moment carries `play_on_token` and `try_token`, and
+  `/review/try` needs the latter. Inside one game the twin's random choices are fixed by the game id and moves
+  (`signer.rng`), so re-asking can't re-roll the twin into copying a real opponent's move. Without `GAME_SECRET`
+  the server picks a random secret at each start (games in progress end at a restart); the live server must set
+  it. The website keeps the token in `TwinGame.tsx`. Checked: 137 pytest tests, `play_check.py` (18 full games),
+  `review_check.py` (still 48.Rh7, 12.Bb5+, 8.e5) and `ui_check.py` (desktop White + 390 px phone Black: review,
+  Try again and Play on all work).
+- Commits now use the GitHub no-reply email (repo-local `git config user.email`). Before the repo goes public:
+  rewrite the history to that email and remove PLAN.md from it (keep PLAN.md only on the founder's PC,
+  git-ignored), then ask the founder once more before the force push.
+
 ### Next steps (in order)
 
 1. **Founder re-tests** the fixes: play Twin +200 again (is it now a fair challenge, too hard, still
@@ -139,10 +161,9 @@ Spec `docs/superpowers/specs/2026-12-11-after-game-review-design.md`, plan `docs
    git history for secrets, and after adding a screenshot and the live link to the README.
 4. **Founder + friends test the after-game review**: are the sentences right and clear? Is "Try again" useful?
    Known gaps: the explanation rules don't know pins, skewers or trapped pieces (they fall back to "This loses
-   your bishop within a few moves" or the winning-chances sentence); the stateless review endpoint could be fed
-   moves from a live game elsewhere (fair-play gap: fix before the public live demo, e.g. signed games); a review
-   holds the shared Stockfish for ~2 s, so other players' +100/+200 moves wait.
-   `/review/try` judges *any* position and move, so it is part of the fair-play gap too.
+   your bishop within a few moves" or the winning-chances sentence); a review holds the shared Stockfish for
+   ~2 s, so other players' +100/+200 moves wait. The fair-play gap (reviewing a game played elsewhere) was closed
+   on 2026-12-17 with signed games (see "Session 6").
    The 4 small bugs deferred from the final review were fixed on 2026-12-17 (see "Session 5" above).
 5. **Next feature: accounts, saved games, progress chart** (MVP item 5).
 
@@ -203,7 +224,8 @@ Browser check: `api\.venv\Scripts\python scripts/ui_check.py chesscom Gamersweez
 (backend + website running; `--black` to play Black, `--smart` for a test player that reaches promotions,
 `--resign-after N` to resign early; every run also checks the after-game review, Try again and Play on).
 Review check: `api\.venv\Scripts\python scripts/review_check.py chesscom Gamersweez` (backend running; the friend's
-game must give 48.Rh7 as a moment).
+game must give 48.Rh7 as a moment). The review only accepts stamped games, so start the backend *and* the script
+with the same `GAME_SECRET` (PowerShell: `$env:GAME_SECRET = "local-check"` in both windows).
 
 ## Gotchas
 
@@ -284,3 +306,11 @@ game must give 48.Rh7 as a moment).
   +200 with the +200 safety check, no book) is different and 5+ points better; max 3, biggest first. Winning
   chances (%) are the main number; the engine score in pawns is shown small, from your side. After "Play on",
   the review covers only the moves after the restart point. Resign needs two taps.
+- 2026-12-17: Live demo hosting: website on Vercel (free Hobby plan, non-commercial until payments); backend on a
+  Hugging Face Docker Space with the Linux Stockfish 19 build (`stockfish-linux-x86-64-universal.tar.gz`); HF PRO
+  ($9/month) is OK if free accounts can't create Docker Spaces. Cheaper-looking options were weaker: Fly.io ~$13/month
+  (shared CPU, slow wake-ups), Railway ~$20, Render $25 (prices checked 2026-12-17).
+- 2026-12-17: Fair play: signed games (see "Session 6"), fixed before the live demo as CLAUDE.md required. Same game +
+  same moves = same twin move, so the twin can't be re-asked until it copies a real opponent.
+- 2026-12-17: Privacy before going public: commits use the GitHub no-reply email; the history will be rewritten to it,
+  and PLAN.md (business research) stays private (removed from the public history, kept on the founder's PC).
