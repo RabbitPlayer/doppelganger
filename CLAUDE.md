@@ -198,6 +198,11 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   +100 75% -> 57%. Move-match -1 point. Single players vary more than any rating rule (one makes 40 per 100): a
   per-player mistake rate would fit better (not built). Founder's question about using the 220 user's games: not asked
   yet; calibrated without them.
+- Items 1 + 2 are live (Space commit `a6848cf`, Vercel ok). Live checks: `play_check.py --live` (founder: 18/18 games,
+  0 mistakes on purpose; a 146-rated public account: 18/18, mistakes on purpose happen, it now counts them),
+  `ui_check.py --site` desktop with that account (level text shown; review, Try again, Play on ok).
+- `deploy_space.py` fix: after the history rewrite the local repo shares no commit with the Space, and HF's server hung
+  up on git's long "have" list; it now fetches with `fetch.negotiationAlgorithm=noop`.
 
 ### Next steps (in order)
 

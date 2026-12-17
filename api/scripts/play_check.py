@@ -39,6 +39,7 @@ def play(client: httpx.Client, platform: str, username: str, speed: str, level: 
             assert data["source"] in ("book", "maia") and data["detail"], data
             assert data["san"] == board.san(move), data
             sources[data["source"]] += 1
+            sources["on purpose"] += bool(data.get("on_purpose"))  # low ratings: a weaker Maia-2 idea on purpose
         else:
             move = rng.choice(list(board.legal_moves))
         board.push(move)
@@ -58,7 +59,8 @@ def main(platform: str, username: str) -> None:
                     plies, end, sources, slowest = play(client, platform, username, speed, level, bot_color, seed=i)
                     side = "White" if bot_color else "Black"
                     print(f"  {speed:7} {level:8} twin as {side}: {plies:3} half-moves, {end:22} "
-                          f"book {sources['book']:2} / maia {sources['maia']:3}, slowest reply {slowest * 1000:.0f} ms")
+                          f"book {sources['book']:2} / maia {sources['maia']:3} ({sources['on purpose']} on purpose), "
+                          f"slowest reply {slowest * 1000:.0f} ms")
 
 
 if __name__ == "__main__":
