@@ -80,7 +80,7 @@ class TwinService:
                 "book_games": twin.book.games,
                 "book_uses_all_games": twin.book.all_speeds,
                 "model": model_type(speed),
-                "levels": level_info(twin.rating),
+                "levels": level_info(twin.rating, engine=self.judge is not None),
             }
             for speed, twin in twins.items()
         ]

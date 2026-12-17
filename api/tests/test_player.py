@@ -85,7 +85,7 @@ def test_levels_and_when_maia_cannot_tell_them_apart():
         ("Twin +100", 1693, None),
         ("Twin +200", 1793, None),
     ]
-    beginner = level_info(650)
+    beginner = level_info(650, engine=False)  # with Stockfish they differ: see test_beginner.py
     assert [lv["same_as"] for lv in beginner] == [None, "twin", "twin"]
     assert beginner[0]["maia_group"] == "under 1100"
     strong = level_info(1950)

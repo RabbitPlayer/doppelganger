@@ -305,6 +305,15 @@ export function TwinGame({ info }: { info: TwinInfo }) {
               {info.safety_check ? ": only its safety check makes it stronger." : "."}
             </p>
           )}
+          {(levelInfo.beginner_chance ?? 0) > 0 && (
+            <p className="mt-2 text-sm text-ink/80">
+              Maia-2 has one group for all players rated under 1100, and on its own it makes about as many mistakes
+              as a Chess.com player rated 800. To play more like {levelInfo.elo}, this level picks one of
+              Maia-2&apos;s weaker ideas on purpose in about 1 of every{" "}
+              {Math.round(1 / (levelInfo.beginner_chance ?? 1))} moves, like players at that rating do
+              {levelInfo.key === "twin" ? "." : " (its safety check lets these through)."}
+            </p>
+          )}
         </section>
 
         <section>

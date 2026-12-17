@@ -83,6 +83,7 @@ def elo_gap(score: float) -> str:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # the Windows console can't print "∞" (a 100% score)
     parser = argparse.ArgumentParser()
     parser.add_argument("platform")
     parser.add_argument("username")

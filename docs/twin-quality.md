@@ -92,3 +92,59 @@ The Twin now does it in 2.0% of its moves (before: 4.6%). Move-match doesn't cha
 at a time, without the game's history.
 
 _Measured Dec 17, 2026._
+
+## Low ratings: mistakes on purpose
+
+A 220-rated user said the twin's moves felt like his, but it was much stronger. Maia-2 has one group for all
+players under 1100, so every low-rated twin played the same. How strong is that group? I measured 16 public
+Chess.com players rated 217–1045 (newest 20 games each, outside the opening book; Stockfish depth 10 scores their
+move and Maia-2's ideas in every position; `scripts/low_rating_check.py`). A mistake loses 10+ points of winning
+chances, the same scale as the review. Only roughly balanced positions count (within 3 pawns): once a game is
+lopsided, even losing a piece barely moves the winning chances, and low-rated games turn lopsided early.
+
+Result: Maia-2's under-1100 group already makes as many mistakes as players rated ~750–1100, but fewer than
+lower-rated players. So below 750 the twin now plays one of Maia-2's weaker ideas on purpose (one of its top 8
+ideas that Stockfish says loses 10+ points, picked by Maia-2's own probabilities), with a chance of 0.02 per 100
+points under 750 (220 → 0.11, about 1 move in 9). Stockfish only labels Maia-2's ideas; it never picks a move.
+
+| Rating band | Players | Balanced moves | Players' mistakes per 100 moves | Twin before | Twin now |
+| --- | --- | --- | --- | --- | --- |
+| 217–298 | 5 | 830 | 30.1 | 24.9 | 30.9 |
+| 310–419 | 3 | 513 | 25.0 | 21.3 | 26.0 |
+| 500–621 | 3 | 598 | 28.3 | 23.5 | 25.7 |
+| 802–815 | 3 | 756 | 20.9 | 22.5 | 22.5 (unchanged) |
+| 945–1045 | 2 | 582 | 21.0 | 23.5 | 23.5 (unchanged) |
+
+The twin's numbers are exact expected values over its move choices (not samples). Individual players vary a lot
+(two players rated 217 and 338 make fewer mistakes than the twin), so the bands are steadier than single players.
+Playing like the player's own moves drops by about 1 point (217–298: 37.4% → 36.3% of moves).
+
+The chance was fitted on those 16 players, so it was also checked on 5 players it had never seen (rated 261–531):
+
+| Unseen players | Balanced moves | Players' mistakes per 100 moves | Twin before | Twin now |
+| --- | --- | --- | --- | --- |
+| 261 | 129 | 40.3 | 27.7 | 34.0 |
+| 304 | 167 | 21.6 | 20.4 | 26.7 |
+| 492–531 (3 players) | 679 | 23.7 | 22.6 | 25.5 |
+| All 5 | 975 | 25.5 | 22.9 | 26.8 |
+
+On average the twin moved from a bit too clean to a bit too sloppy, with a smaller gap (2.6 → 1.3 mistakes per
+100 moves), and both are within the noise of ~1,000 moves. Players differ more than any rating rule can follow:
+the 261-rated player makes 40 mistakes per 100 balanced moves. Matching each player's own mistake rate (measured
+from their games, like move-match) would fit better; that is a possible next step.
+
+The levels: a 235-rated rapid twin, bot against bot, 30 games per pairing (`scripts/level_match.py --compare ladder`;
+"before" = the same run with the mistakes on purpose switched off):
+
+| Pairing | Before | Now |
+| --- | --- | --- |
+| Twin +100 vs Twin | 30–0–0 (100%) | 15–3–12 (55%) |
+| Twin +200 vs Twin +100 | 21–3–6 (75%) | 15–4–11 (57%) |
+
+Before, every low-rated level was Maia-2's under-1100 group, and the safety check alone made +100 unbeatable for
+the Twin. Now each level makes mistakes on purpose at its own rating (+100 at 335 a bit less often than the Twin
+at 235), so the steps are closer to real 100-point gaps (a 100-point gap means about a 64% score; 30 games can
+move these numbers by about ±9 points). Lichess: its ratings rarely go below 750, so Lichess twins are almost never
+affected; the calibration used Chess.com players only.
+
+_Measured Dec 17, 2026._

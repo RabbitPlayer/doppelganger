@@ -20,6 +20,12 @@ twin could undo its own moves (users saw a knight go back and forth 4 times). A 
 part of its chance, as long as the twin has other likely moves. When Maia-2 itself rates the twin's chances as low, a
 repetition draw would suit it, so then it may repeat a position (only that leads to a draw; going back and forth while
 the opponent makes progress doesn't).
+
+Low ratings: Maia-2 has one group for everyone under 1100, and it makes as many mistakes as Chess.com players rated
+~750-1100. Lower-rated players make more, so below 750 the twin sometimes plays one of Maia-2's weaker ideas on
+purpose, more often the lower the rating (beginner_chance, matched to 16 real players' mistakes with
+scripts/low_rating_check.py). Stockfish only labels which of Maia-2's top ideas lose 10+ points of winning chances;
+the move always comes from Maia-2's list.
 """
 
 from __future__ import annotations
@@ -51,6 +57,11 @@ JUDGE_DEPTH = 10  # a quick look: about 0.1 s
 REPEAT_FACTOR = 0.02  # a move that repeats keeps 2% of its chance
 REPEAT_WINDOW = 4  # "pieces back where they stood": compared with the twin's last 4 moves
 CLEARLY_WORSE = 0.30  # Maia-2's own estimate of the twin's chances; below this the twin may repeat (for a draw)
+BEGINNER_BELOW = 750  # from here up Maia-2's under-1100 group already makes as many mistakes as the players
+BEGINNER_PER_100 = 0.02  # chance of a weaker idea, per 100 points under BEGINNER_BELOW (220 -> 0.106)
+BEGINNER_MAX = 0.15
+BEGINNER_CANDIDATES = 8  # how many of Maia-2's top ideas Stockfish labels
+BEGINNER_DROP = 10.0  # a weaker idea loses this many points of winning chances (a mistake or a blunder)
 VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
 
 
@@ -89,6 +100,7 @@ class Choice:
     times_total: int | None = None  # book: how often you were in this position
     probability: float | None = None  # maia: chance Maia gave this move
     skipped: int = 0  # maia at +100/+200: how many of Maia's top ideas the safety check ruled out
+    on_purpose: bool = False  # under 1100: one of Maia's weaker ideas, played on purpose
 
 
 def rating_for(games: list[Game], speed: str) -> int:
@@ -108,14 +120,29 @@ def make_twin(games: list[Game], speed: str) -> Twin:
     return Twin(speed=speed, rating=rating_for(games, speed), book=build_book(games, speed))
 
 
-def level_info(rating: int) -> list[dict]:
-    """The three levels with their rating. `same_as` is set when Maia-2 can't tell a level apart from
-    the one below it (Maia-2 has one group for everyone under 1100 and one for 2000+)."""
+def beginner_chance(rating: int) -> float:
+    """How often (0-1) a twin at this rating plays one of Maia-2's weaker ideas on purpose: 0 from BEGINNER_BELOW up."""
+    if rating >= BEGINNER_BELOW:
+        return 0.0
+    return round(min(BEGINNER_MAX, BEGINNER_PER_100 * (BEGINNER_BELOW - rating) / 100), 3)
+
+
+def level_info(rating: int, engine: bool = True) -> list[dict]:
+    """The three levels with their rating. `same_as` is set when a level would play like the one below it:
+    Maia-2 has one group for everyone under 1100 and one for 2000+. Under BEGINNER_BELOW the levels still differ
+    when Stockfish is there (`engine`), by how often they play a weaker idea on purpose (`beginner_chance`)."""
     levels = []
     for key, plus in LEVELS.items():
         elo = rating + plus
-        same_as = next((lv["key"] for lv in levels if maia_bucket(lv["elo"]) == maia_bucket(elo)), None)
-        levels.append({"key": key, "name": LEVEL_NAMES[key], "elo": elo, "maia_group": bucket_label(elo), "same_as": same_as})
+        chance = beginner_chance(elo) if engine else 0.0
+        same_as = next(
+            (lv["key"] for lv in levels if maia_bucket(lv["elo"]) == maia_bucket(elo) and lv["beginner_chance"] == chance),
+            None,
+        )
+        levels.append({
+            "key": key, "name": LEVEL_NAMES[key], "elo": elo, "maia_group": bucket_label(elo), "same_as": same_as,
+            "beginner_chance": chance,
+        })
     return levels
 
 
@@ -195,6 +222,24 @@ def repeats_to_avoid(board: chess.Board, probs: dict[str, float], maia: MoveMode
     return found
 
 
+def mistake_on_purpose(
+    board: chess.Board, probs: dict[str, float], elo: int, judge: MoveJudge | None, rng: random.Random, avoid: set[str]
+) -> str | None:
+    """Under 1100, with beginner_chance(elo): one of Maia-2's top ideas that Stockfish says loses 10+ points of
+    winning chances, picked by Maia-2's probabilities. None when no mistake is due or none of the ideas is weaker
+    (Stockfish is only asked when a mistake is due)."""
+    chance = beginner_chance(elo)
+    if judge is None or chance <= 0 or rng.random() >= chance:
+        return None
+    ideas = sorted(probs, key=probs.get, reverse=True)[:BEGINNER_CANDIDATES]
+    scores = judge.score_moves(board.fen(), ideas, JUDGE_DEPTH)
+    if not scores:
+        return None
+    top = max(win_pct(cp) for cp in scores.values())
+    weaker = {m: probs[m] for m, cp in scores.items() if top - win_pct(cp) >= BEGINNER_DROP}
+    return sample_maia(weaker, rng, min_prob=0, avoid=avoid) if weaker else None
+
+
 def guard(board: chess.Board, probs: dict[str, float], level: str, judge: MoveJudge | None) -> tuple[dict[str, float], int, int] | None:
     """The safety check. Returns (Maia's top candidates that passed, with their probabilities; how many
     were ruled out; how many were checked), or None when this level isn't checked or there's no engine."""
@@ -238,6 +283,21 @@ def choose_move(
     elo = twin.elo(level)
     probs = maia.move_probs(board.fen(), elo, twin.rating, twin.speed)
     avoid = repeats_to_avoid(board, probs, maia, twin, elo) if avoid_repeats else set()
+    weaker = mistake_on_purpose(board, probs, elo, judge, rng, avoid)
+    if weaker:
+        p = probs[weaker]
+        return Choice(
+            uci=weaker,
+            san=board.san(chess.Move.from_uci(weaker)),
+            source="maia",
+            detail=(
+                f"Players rated around {elo} make more mistakes than Maia-2's group for all players under 1100, so "
+                f"now and then the twin plays one of Maia-2's weaker ideas on purpose. This was one: Maia-2 thinks "
+                f"{p:.0%} of players rated under 1100 would play it."
+            ),
+            probability=p,
+            on_purpose=True,
+        )
     checked = guard(board, probs, level, judge)
     skipped = 0
     if checked is None:

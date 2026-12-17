@@ -185,6 +185,19 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   262 -> 129, repeated positions 46 -> 7, threefold draws 8 -> 1 (+100 / +200 similar). The Twin now goes straight
   back in 2.0% of its moves; the founder does in 1.7% (bullet). Numbers in `docs/twin-quality.md`.
   `level_match.py --compare repeats` (`--no-repeat-rule` for the old twin).
+- Item 2, low ratings (done, test-first, `tests/test_beginner.py`): `beginner_chance()` / `mistake_on_purpose()` in
+  `player.py`. Calibration (`scripts/low_rating_check.py collect|fit`, 16 public Chess.com players 217-1045, names only
+  in the scratchpad): measured in balanced positions (within 3 pawns; win-% drops saturate in lopsided games), Maia-2's
+  under-1100 group makes as many mistakes as players ~750-1100, fewer than lower ones. So below 750 (`BEGINNER_BELOW`)
+  the twin, with chance 0.02 per 100 points under 750 (220 -> 0.11), plays one of Maia-2's top 8 ideas that Stockfish
+  (depth 10) says loses 10+ points, picked by Maia-2's probabilities; Stockfish is asked only when a mistake is due.
+  Needs Stockfish (else unchanged); every level uses its own rating; deliberate mistakes pass the +100/+200 check.
+  Move note says "on purpose" (`Choice.on_purpose`); `level_info(engine=)` gives `beginner_chance`, and the play page
+  explains it ("about 1 of every N moves"). Pooled bands now match (217-298: players 30.1 mistakes per 100 balanced
+  moves, twin 24.9 -> 30.9); 5 unseen players: 25.5 vs 22.9 -> 26.8. Ladder at 235: +100 vs Twin 100% -> 55%, +200 vs
+  +100 75% -> 57%. Move-match -1 point. Single players vary more than any rating rule (one makes 40 per 100): a
+  per-player mistake rate would fit better (not built). Founder's question about using the 220 user's games: not asked
+  yet; calibrated without them.
 
 ### Next steps (in order)
 
@@ -198,8 +211,9 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
      strong or too weak, tune `GUARD` in `player.py` (15 / 10 points of winning chances) or the depth.
    - The backend needs a lot of memory (~1 GB+); on the founder's PC Claude Code may stop it when memory
      is low. Close other big programs while playing.
-   - Players under ~1000 or over ~1900: Twin / +100 / +200 partly or fully play the same (Maia-2 has one
-     group for under 1100 and one for 2000+). The page explains it; a real fix needs another approach.
+   - Players over ~1900, and 750-1100: Twin / +100 / +200 pick moves alike (Maia-2 has one group for under 1100
+     and one for 2000+); only the safety check separates them. Under 750 they differ since 2026-12-17 (mistakes
+     on purpose, see "Session 7"). The page explains both.
    - Chess.com ratings run lower than Lichess ratings (Maia-2 learned from Lichess), so a Chess.com twin
      may play a bit weaker than its owner. Could test rating offsets with `evaluate.py`.
    - Against random moves the twin sometimes stalemates instead of mating (sampling): 3 of 18 API games,

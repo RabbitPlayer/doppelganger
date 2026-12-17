@@ -9,7 +9,8 @@ export type Level = {
   name: string; // "Twin", "Twin +100", "Twin +200"
   elo: number;
   maia_group: string; // Maia-2's rating group, e.g. "1600–1699", "under 1100", "2000+"
-  same_as: LevelKey | null; // set when Maia-2 can't tell this level apart from a lower one
+  same_as: LevelKey | null; // set when this level would play like a lower one
+  beginner_chance?: number; // under 1100 (needs the engine): how often (0-1) it plays a weaker Maia-2 idea on purpose
 };
 
 export type SpeedInfo = {
@@ -61,6 +62,7 @@ export type TwinMove = {
   times_total: number | null;
   probability: number | null;
   skipped: number; // +100 / +200: Maia ideas the safety check ruled out
+  on_purpose?: boolean; // under 1100: one of Maia-2's weaker ideas, played on purpose
   token: string; // the server's stamp for the game so far: send it with the next move and the review (fair play)
 };
 
