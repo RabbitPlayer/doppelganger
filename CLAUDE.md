@@ -166,6 +166,12 @@ Docker Spaces need PRO, $9/month; if so, pay for PRO rather than Fly.io / Railwa
   again, Play on; board stays still). Report, play page and the 1200×630 link-preview card load on the live address.
   Nothing sent to browsers (15 pages and script files) contains a secret or the Space's address. Screenshot:
   `docs/images/live-demo.png`.
+- Step 9 (2026-12-17, founder's OK): history rewritten with `git filter-branch` (all 49 commits now use the no-reply
+  email; PLAN.md removed from every commit, kept on the founder's PC and git-ignored). Backup of the old history:
+  `C:\Users\Home\.doppelganger\repo-backup-2026-12-17.git`. After the force push GitHub still served old commits by
+  their codes, so the old repo was renamed `RabbitPlayer/doppelganger-old` (private archive; can be deleted later) and a
+  fresh **public** https://github.com/RabbitPlayer/doppelganger got the clean history (checked logged out: old commit
+  codes 422, PLAN.md 404). Vercel must be reconnected to the new repo (Settings > Git), or pushes won't redeploy.
 
 ### Next steps (in order)
 
@@ -187,8 +193,8 @@ Docker Spaces need PRO, $9/month; if so, pay for PRO rather than Fly.io / Railwa
      and 2 of 4 browser games against a pawn-pushing test player. Watch real games; if it shows up
      against people, add a "don't stalemate when winning" check (a rule, not an engine picking moves).
 3. **Live demo is up** (2026-12-17): https://doppelganger-rabbit.vercel.app (see "Session 6"). Still to do, with the
-   founder's OK first: rewrite the history to the no-reply email and drop PLAN.md from it, then **make the GitHub repo
-   public**. Then: the founder tries it on their own phone; watch the first real wake-up after 48 h asleep.
+   Repo is **public** since 2026-12-17 (clean history, see "Session 6"); the founder tested it on their phone. Still to
+   do: reconnect Vercel to the new repo if not done; watch the first real wake-up after 48 h asleep.
 4. **Founder + friends test the after-game review**: are the sentences right and clear? Is "Try again" useful?
    Known gaps: the explanation rules don't know pins, skewers or trapped pieces (they fall back to "This loses
    your bishop within a few moves" or the winning-chances sentence); a review holds the shared Stockfish for
@@ -297,7 +303,7 @@ with the same `GAME_SECRET` (PowerShell: `$env:GAME_SECRET = "local-check"` in b
 ## Decisions log
 
 - 2026-12-10: Project set up; CLAUDE.md created from PLAN.md.
-- 2026-12-10: GitHub repo is **private** for now (PLAN.md has business research). Make public later.
+- 2026-12-10: GitHub repo is **private** for now (PLAN.md has business research). Make public later. (Public since 2026-12-17.)
 - 2026-12-10: Style Report v1 built. Last 1,000 standard games per account; 1-hour file cache.
   Report is a server-rendered page at `/report/{lichess|chesscom}/{username}` so it can be shared.
 - 2026-12-10: Design: cool chessboard palette (ink `#1B2A41`, paper `#F3F5F7`), Bricolage Grotesque +
