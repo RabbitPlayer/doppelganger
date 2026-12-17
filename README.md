@@ -3,6 +3,11 @@
 **Beat the better version of yourself.** A chess app that learns how you play from your own games,
 then lets you play stronger copies of yourself.
 
+**Try it live: https://doppelganger-rabbit.vercel.app** (a free demo; if nobody has visited for two days, the
+first page takes about half a minute while the server wakes up).
+
+![Playing your twin, then the after-game review](docs/images/live-demo.png)
+
 Enter a Lichess or Chess.com username and you get:
 
 - a free **Style Report**: your openings with scores, results by colour and time control, how your games

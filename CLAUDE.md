@@ -158,6 +158,14 @@ Docker Spaces need PRO, $9/month; if so, pay for PRO rather than Fly.io / Railwa
   3 s for up to 2 minutes, then shows "The twin server is waking up…"; the loading screens mention the wake-up. Checked
   with the site on the PC against the paused Space: woke 10 s later -> twin page in 38 s; stayed paused -> message
   after 2 min. A real wake after 48 h asleep hasn't been seen yet: check it once.
+- Step 5 part 2 + step 7 (website live): the founder made the Vercel project (Hobby, root `web`, env `API_URL`,
+  `API_KEY`, `HF_TOKEN`): **https://doppelganger-rabbit.vercel.app**. Every push to main redeploys it. `SITE_URL` isn't
+  set: link previews use `VERCEL_PROJECT_PRODUCTION_URL` (the first build still pointed at the project's first address,
+  doppelganger-sable.vercel.app, which no longer exists; the next deploy fixed it).
+- Step 8 (live tests): `ui_check.py --site <live>` desktop as White and 390 px phone as Black both pass (review, Try
+  again, Play on; board stays still). Report, play page and the 1200×630 link-preview card load on the live address.
+  Nothing sent to browsers (15 pages and script files) contains a secret or the Space's address. Screenshot:
+  `docs/images/live-demo.png`.
 
 ### Next steps (in order)
 
@@ -178,13 +186,9 @@ Docker Spaces need PRO, $9/month; if so, pay for PRO rather than Fly.io / Railwa
    - Against random moves the twin sometimes stalemates instead of mating (sampling): 3 of 18 API games,
      and 2 of 4 browser games against a pawn-pushing test player. Watch real games; if it shows up
      against people, add a "don't stalemate when winning" check (a rule, not an engine picking moves).
-3. **Live demo** (PLAN.md: from week 3): deploy `web/` to Vercel and `api/` to Railway / Fly.io /
-   Modal on free tiers, set `SITE_URL` and `API_URL`. Needs the founder's accounts on those
-   services, so ask first. The API now needs PyTorch (~1 GB RAM), the two Maia-2 model files
-   (560 MB, downloaded on first use) and a Linux Stockfish build: many free tiers are too small; Modal is
-   the likely fit.
-   **At the live demo, make the GitHub repo public**, but only after checking the code and the whole
-   git history for secrets, and after adding a screenshot and the live link to the README.
+3. **Live demo is up** (2026-12-17): https://doppelganger-rabbit.vercel.app (see "Session 6"). Still to do, with the
+   founder's OK first: rewrite the history to the no-reply email and drop PLAN.md from it, then **make the GitHub repo
+   public**. Then: the founder tries it on their own phone; watch the first real wake-up after 48 h asleep.
 4. **Founder + friends test the after-game review**: are the sentences right and clear? Is "Try again" useful?
    Known gaps: the explanation rules don't know pins, skewers or trapped pieces (they fall back to "This loses
    your bishop within a few moves" or the winning-chances sentence); a review holds the shared Stockfish for
