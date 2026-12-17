@@ -211,6 +211,10 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   `BrilliantMoves.tsx` section, and the share card says "!! N brilliant moves in my last 20 games" once known (the page
   redraws the card then). Founder: 9 in 300 Chess.com games, 6 in 104 Lichess games, none in the newest 20. A review now
   takes ~6 s instead of ~2.3 s (depth 12 + the highlight checks).
+  Live since 2026-12-18 (Space commit `42fe0d6`, Vercel ok): `review_check.py --live` still 48.Rh7, 8.e5, 12.Bb5+ (19 s the
+  first time while Maia-2 loads, then 5.8 s); `ui_check.py --site` desktop White + phone Black pass; the live report shows
+  the section (first scan on the Space ~1 min, then 1-2 s from the saved result). Cards and the card line were checked on the
+  PC with a made-up saved result (the founder's newest 20 games have no brilliant move).
 - `deploy_space.py` fix: after the history rewrite the local repo shares no commit with the Space, and HF's server hung
   up on git's long "have" list; it now fetches with `fetch.negotiationAlgorithm=noop`.
 
