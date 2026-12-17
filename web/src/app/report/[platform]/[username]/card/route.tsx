@@ -3,7 +3,7 @@
 // Add ?download=1 to make the browser save it as a file.
 
 import { renderCard } from "@/lib/card";
-import { fetchReport } from "@/lib/report";
+import { fetchBrilliantCount, fetchReport } from "@/lib/report";
 
 export async function GET(request: Request, { params }: RouteContext<"/report/[platform]/[username]/card">) {
   const { platform, username: raw } = await params;
@@ -22,5 +22,6 @@ export async function GET(request: Request, { params }: RouteContext<"/report/[p
     result.report,
     query.get("speed"),
     download ? { "Content-Disposition": `attachment; filename="${fileName}"` } : {},
+    await fetchBrilliantCount(platform, username),
   );
 }

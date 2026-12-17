@@ -22,8 +22,27 @@ export type Moment = {
   try_token: string; // stamp for "Try again" on this position
 };
 
+/** One of your best moves: Brilliant !! (a good sacrifice few players would find) or Great ! (the only good move). */
+export type Highlight = {
+  ply: number;
+  move_number: number;
+  fen: string; // the position before your move
+  uci: string;
+  san: string;
+  label: "brilliant" | "great";
+  symbol: "!!" | "!";
+  win_before: number;
+  win_after: number;
+  explanation: string;
+};
+
 // no_engine: Stockfish isn't installed on the server. engine_failed: it stopped mid-review (trying again helps).
-export type Review = { status: "ok" | "no_engine" | "engine_failed"; better_elo: number; moments: Moment[] };
+export type Review = {
+  status: "ok" | "no_engine" | "engine_failed";
+  better_elo: number;
+  moments: Moment[];
+  highlights?: Highlight[]; // your brilliant and great moves, in game order
+};
 
 export type TryResult = {
   san: string;

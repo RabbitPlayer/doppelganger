@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+export const BRILLIANT_READY = "brilliant-ready"; // sent when the brilliant-move count appears: redraw the card
 
 import { CopyLinkButton } from "./CopyLinkButton";
 
@@ -24,11 +26,19 @@ export function ShareCard({
   alt: string;
 }) {
   const [speed, setSpeed] = useState(initialSpeed ?? defaultSpeed);
+  const [brilliant, setBrilliant] = useState(false);
+  useEffect(() => {
+    const redraw = () => setBrilliant(true);
+    window.addEventListener(BRILLIANT_READY, redraw);
+    return () => window.removeEventListener(BRILLIANT_READY, redraw);
+  }, []);
   const key = speed?.toLowerCase();
   const isDefault = speed === defaultSpeed;
 
-  const cardUrl = `${reportPath}/card${key ? `?speed=${key}` : ""}`;
-  const downloadUrl = `${cardUrl}${key ? "&" : "?"}download=1`;
+  // ?b=1 only makes it a new address, so the browser fetches the card again (now with the brilliant moves)
+  const query = [key && `speed=${key}`, brilliant && "b=1"].filter(Boolean).join("&");
+  const cardUrl = `${reportPath}/card${query ? `?${query}` : ""}`;
+  const downloadUrl = `${cardUrl}${query ? "&" : "?"}download=1`;
   // Only add ?card= to the shared link when it differs from the default, to keep links short.
   const sharePath = isDefault || !key ? reportPath : `${reportPath}?card=${key}`;
 

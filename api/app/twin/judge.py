@@ -37,10 +37,13 @@ def find_stockfish() -> str | None:
 class Evaluation:
     cp: int  # centipawns from the side to move's view (mate = ±100,000 minus the moves to mate)
     pv: list[str]  # Stockfish's best line, in UCI
+    second_cp: int | None = None  # the second-best move's score (None: only one legal move)
 
 
 class StockfishJudge:
-    """One Stockfish process, started on first use and shared (one question at a time)."""
+    """One Stockfish process, started on first use and shared (one question at a time).
+    Every question starts from a cleared memory (a "new game"), so the same question always gets the same answer:
+    otherwise earlier searches change the scores, and live move ratings and the review could disagree."""
 
     def __init__(self, path: str | None = None, threads: int = 1, hash_mb: int = 32):
         self.path = path or find_stockfish()
@@ -67,7 +70,9 @@ class StockfishJudge:
         root = [chess.Move.from_uci(m) for m in moves]
         with self._lock:
             try:
-                infos = self._start().analyse(board, chess.engine.Limit(depth=depth), multipv=len(root), root_moves=root)
+                infos = self._start().analyse(
+                    board, chess.engine.Limit(depth=depth), multipv=len(root), root_moves=root, game=object()
+                )
             except (chess.engine.EngineError, chess.engine.EngineTerminatedError, OSError) as error:
                 log.warning("Stockfish failed (%s); playing without the safety check", error)
                 self.close()
@@ -86,15 +91,15 @@ class StockfishJudge:
         board = chess.Board(fen)
         with self._lock:
             try:
-                info = self._start().analyse(board, chess.engine.Limit(depth=depth))
+                infos = self._start().analyse(board, chess.engine.Limit(depth=depth), multipv=2, game=object())
             except (chess.engine.EngineError, chess.engine.EngineTerminatedError, OSError) as error:
                 log.warning("Stockfish failed (%s); no review", error)
                 self.close()
                 return None
-        if "score" not in info:
+        if not infos or "score" not in infos[0]:
             return None
-        cp = info["score"].pov(board.turn).score(mate_score=MATE_SCORE)
-        return Evaluation(cp=cp, pv=[m.uci() for m in info.get("pv", [])])
+        cps = [i["score"].pov(board.turn).score(mate_score=MATE_SCORE) for i in infos if "score" in i]
+        return Evaluation(cp=cps[0], pv=[m.uci() for m in infos[0].get("pv", [])], second_cp=cps[1] if len(cps) > 1 else None)
 
     def close(self) -> None:
         if self._engine is not None:

@@ -201,6 +201,16 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
 - Items 1 + 2 are live (Space commit `a6848cf`, Vercel ok). Live checks: `play_check.py --live` (founder: 18/18 games,
   0 mistakes on purpose; a 146-rated public account: 18/18, mistakes on purpose happen, it now counts them),
   `ui_check.py --site` desktop with that account (level text shown; review, Try again, Play on ok).
+- Item 3, brilliant moves (done, test-first, `tests/test_move_ratings.py`, `test_review_highlights.py`, `test_brilliant.py`):
+  rules in `app/twin/move_ratings.py` (`rate_move`, `rate_game`, `sacrifice`; Brilliant / Great / Best / Good / Inaccuracy /
+  Mistake / Blunder; details and numbers in `docs/twin-quality.md`). Stockfish analyses now start with a fresh hash
+  (`game=object()`): before, answers depended on earlier searches. `evaluate` also returns the second-best score (multipv 2).
+  Review: `highlights` (your !! and ! moves) shown above the moments, with a short CSS spark burst (none with reduced motion);
+  `HighlightCard.tsx`. Style Report: `GET /report/{site}/{user}/brilliant` (`app/twin/brilliant.py`, background job, saved
+  a day in `cache/brilliant-*.json`; newest 20 games; only material-offering moves Maia-2 finds unlikely go to the engine),
+  `BrilliantMoves.tsx` section, and the share card says "!! N brilliant moves in my last 20 games" once known (the page
+  redraws the card then). Founder: 9 in 300 Chess.com games, 6 in 104 Lichess games, none in the newest 20. A review now
+  takes ~6 s instead of ~2.3 s (depth 12 + the highlight checks).
 - `deploy_space.py` fix: after the history rewrite the local repo shares no commit with the Space, and HF's server hung
   up on git's long "have" list; it now fetches with `fetch.negotiationAlgorithm=noop`.
 

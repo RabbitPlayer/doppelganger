@@ -70,6 +70,7 @@ export async function renderCard(
   report: Report,
   speed?: string | null,
   extraHeaders: Record<string, string> = {},
+  brilliant: number | null = null, // brilliant moves in the newest games, once they've been looked for
 ) {
   const name = report.player.username;
   const site = PLATFORM_NAMES[report.player.platform];
@@ -114,6 +115,23 @@ export async function renderCard(
           <div style={{ display: "flex", fontFamily: "Bricolage", fontSize: 48, color: INK, marginTop: 18, lineHeight: 1.05 }}>
             {report.style.label}
           </div>
+          {brilliant !== null && brilliant > 0 && (
+            <div style={{ display: "flex", alignItems: "center", fontSize: 26, color: INK, marginTop: 18 }}>
+              <span
+                style={{
+                  fontFamily: "Bricolage",
+                  background: "#2563c9",
+                  color: PAPER,
+                  borderRadius: 999,
+                  padding: "2px 14px",
+                  marginRight: 12,
+                }}
+              >
+                !!
+              </span>
+              {`${brilliant} brilliant ${brilliant === 1 ? "move" : "moves"} in my last 20 games`}
+            </div>
+          )}
           <div style={{ display: "flex", flexDirection: "column", marginTop: "auto" }}>
             <div style={{ display: "flex", alignItems: "baseline", fontSize: 26, color: MUTED }}>
               <span style={{ fontFamily: "Bricolage", fontSize: 44, color: INK, marginRight: 14 }}>

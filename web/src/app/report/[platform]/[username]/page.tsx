@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { BrilliantMoves } from "@/components/BrilliantMoves";
 import { Mirror } from "@/components/Mirror";
 import { ScoreLegend, ScoreList } from "@/components/ScoreBar";
 import { ShareCard } from "@/components/ShareCard";
@@ -246,6 +247,8 @@ function StyleReport({ report, card }: { report: Report; card: string | null }) 
           </ol>
         </section>
       )}
+
+      <BrilliantMoves platform={player.platform} username={player.username} />
 
       <section className="mt-14 flex flex-col gap-5 rounded-2xl border-2 border-ink p-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="max-w-xl">

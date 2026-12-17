@@ -13,6 +13,7 @@ import chess
 from ..importers import Game
 from ..report import SPEED_ORDER
 from .book import MIN_SPEED_GAMES
+from .brilliant import find_brilliant, save_brilliant, saved_brilliant
 from .evaluate import measure, save_quality, saved_quality
 from .maia import MoveModel, model_type
 from .player import LEVELS, Choice, GameOver, Twin, choose_move, level_info, make_twin
@@ -47,6 +48,8 @@ class TwinService:
         self._lock = threading.Lock()
         self._measuring: set[tuple[str, str]] = set()
         self._failed: dict[tuple[str, str], str] = {}
+        self._finding: set[tuple[str, str]] = set()  # brilliant moves being looked for
+        self._find_failed: dict[tuple[str, str], str] = {}
 
     def _player(self, platform: str, username: str, refresh: bool) -> tuple[list[Game], dict[str, Twin]]:
         key = (platform, username.lower())
@@ -131,6 +134,39 @@ class TwinService:
             return {"status": "measuring"}
         run()
         return self.quality(platform, username)
+
+    def brilliant(self, platform: str, username: str) -> dict:
+        """Brilliant moves in your newest games: {"status": "done", "count", "games", "moves"}, or "measuring",
+        "no_engine", "failed". Starts looking (in the background) if there's no result from the last day."""
+        key = (platform, username.lower())
+        saved = saved_brilliant(platform, username)
+        if saved:
+            return {"status": "done", **saved}
+        if self.judge is None:
+            return {"status": "no_engine"}
+        with self._lock:
+            if key in self._finding:
+                return {"status": "measuring"}
+            if key in self._find_failed:  # said once; the next visit tries again
+                return {"status": "failed", "message": self._find_failed.pop(key)}
+            self._finding.add(key)
+
+        def run() -> None:
+            try:
+                save_brilliant(platform, username, find_brilliant(self.load_games(platform, username), self.maia,
+                                                                  self.judge))
+            except Exception as exc:  # the report then just leaves the count out
+                with self._lock:
+                    self._find_failed[key] = f"Couldn't look for brilliant moves ({type(exc).__name__})."
+            finally:
+                with self._lock:
+                    self._finding.discard(key)
+
+        if self.background:
+            threading.Thread(target=run, daemon=True).start()
+            return {"status": "measuring"}
+        run()
+        return self.brilliant(platform, username)
 
     def warm_up(self, speed: str) -> None:
         """Load the Maia-2 model in the background while the player sets up the game,

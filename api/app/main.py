@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from .importers import PlayerNotFound, SiteError, load_games
+from .importers import USERNAME_RE, PlayerNotFound, SiteError, load_games
 from .report import build_report
 from .twin.judge import shared_judge
 from .twin.maia import shared_maia
@@ -90,6 +90,15 @@ def report(platform: str, username: str):
     except SiteError as exc:
         raise HTTPException(502, str(exc)) from exc
     return build_report(platform, username, games)
+
+
+@app.get("/report/{platform}/{username}/brilliant")
+def report_brilliant(platform: str, username: str):
+    """Brilliant moves (!!) in the player's newest games; looked for in the background, saved for a day."""
+    _check_platform(platform)
+    if not USERNAME_RE.match(username):
+        raise HTTPException(404, "Unknown player.")
+    return twin_service.brilliant(platform, username)
 
 
 @app.get("/twin/{platform}/{username}")

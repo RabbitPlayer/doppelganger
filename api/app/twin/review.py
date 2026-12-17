@@ -6,6 +6,8 @@
    move it would most likely play. A drop becomes a moment only if that move is different from yours and
    at least 5 points better. At most 3 moments, biggest first.
 4. explain.py writes one plain sentence for each.
+5. Highlights: your Brilliant !! and Great ! moves (move_ratings.py, the same rules as the live move ratings,
+   from the same evaluations), each with one plain sentence.
 
 Also judges a "Try again" move on a moment's position (good / better / still a mistake / same move).
 Stockfish never supplies the move shown as better: Maia-2 does.
@@ -13,17 +15,18 @@ Stockfish never supplies the move shown as better: Maia-2 does.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 import chess
 
 from .explain import explain
-from .judge import MATE_SCORE, Evaluation
-from .maia import MoveModel
+from .judge import Evaluation
+from .maia import MoveModel, bucket_label
+from .move_ratings import RATING_DEPTH, GREAT_GAP, MoveRating, rate_game, score_position
 from .player import MoveJudge, Twin, guard, win_pct
 
-REVIEW_DEPTH = 12
+REVIEW_DEPTH = RATING_DEPTH  # the live move ratings use the same, so they agree with the review
 MIN_DROP = 5.0  # points of winning chances: Lichess calls a drop of 5+ an inaccuracy
 MIN_GAIN = 5.0  # Twin +200's move must be at least this much better than yours
 MAX_MOMENTS = 3
@@ -59,10 +62,25 @@ class Moment:
 
 
 @dataclass
+class Highlight:
+    ply: int
+    move_number: int
+    fen: str  # the position before your move
+    uci: str
+    san: str
+    label: str  # "brilliant" or "great"
+    symbol: str  # "!!" or "!"
+    win_before: float
+    win_after: float
+    explanation: str
+
+
+@dataclass
 class Review:
     status: str  # "ok", "no_engine" (Stockfish isn't installed on the server) or "engine_failed" (it stopped)
     better_elo: int  # Twin +200's rating
     moments: list[Moment]
+    highlights: list[Highlight] = field(default_factory=list)  # your brilliant and great moves, in game order
 
 
 @dataclass
@@ -90,15 +108,7 @@ def _win(cp: int) -> float:
     return round(win_pct(cp), 1)
 
 
-def _score(board: chess.Board, judge: PositionJudge) -> Evaluation | None:
-    """Like judge.evaluate, but a finished game needs no engine: checkmate = mate, any draw = 0.
-    Only draws that actually end the game on the website count (threefold repetition, 50 moves), not ones a
-    player could merely claim with their next move."""
-    if board.is_checkmate():
-        return Evaluation(-MATE_SCORE, [])
-    if board.is_game_over() or board.is_repetition(3) or board.is_fifty_moves():
-        return Evaluation(0, [])
-    return judge.evaluate(board.fen(), REVIEW_DEPTH)
+_score = score_position  # checkmate / draws need no engine
 
 
 def score_game(moves: list[str], you: chess.Color, judge: PositionJudge, from_ply: int = 0) -> list[Drop] | None:
@@ -135,10 +145,66 @@ def better_move(board: chess.Board, twin: Twin, maia: MoveModel, judge: Position
     return max(options, key=options.get) if options else None
 
 
+class _Remembering:
+    """Asks the real judge once per position during one review (answers are the same every time anyway)."""
+
+    def __init__(self, judge: PositionJudge):
+        self.judge = judge
+        self.answers: dict[tuple[str, int], Evaluation | None] = {}
+
+    def evaluate(self, fen: str, depth: int) -> Evaluation | None:
+        if (fen, depth) not in self.answers:
+            self.answers[(fen, depth)] = self.judge.evaluate(fen, depth)
+        return self.answers[(fen, depth)]
+
+    def score_moves(self, fen: str, moves: list[str], depth: int) -> dict[str, int] | None:
+        return self.judge.score_moves(fen, moves, depth)
+
+
+def _percent(p: float) -> str:
+    return "fewer than 1%" if p < 0.005 else f"{p:.0%}"
+
+
+def brilliant_sentence(rating: MoveRating, elo: int) -> str:
+    """The review's and the Style Report's words for a brilliant move."""
+    share = _percent(rating.maia_prob or 0)
+    share = share if share.startswith("fewer") else f"only {share}"
+    return (f"You offered your {rating.sacrificed}, and it was the best move. Maia-2 thinks {share} of players "
+            f"rated {bucket_label(elo)} would find it.")
+
+
+def _highlight(board: chess.Board, ply: int, uci: str, rating: MoveRating, elo: int) -> Highlight:
+    if rating.label == "brilliant":
+        text = brilliant_sentence(rating, elo)
+    else:
+        text = (f"The only good move: every other move would have cost you at least {GREAT_GAP:.0f} points of "
+                f"winning chances.")
+    san = board.san(chess.Move.from_uci(uci))
+    return Highlight(ply, ply // 2 + 1, board.fen(), uci, san, rating.label, rating.symbol, rating.win_before,
+                     rating.win_after, text)
+
+
+def highlights(moves: list[str], you: chess.Color, twin: Twin, maia: MoveModel, judge: PositionJudge,
+               from_ply: int = 0) -> list[Highlight] | None:
+    """Your brilliant and great moves from `from_ply` on, in game order. None if the engine isn't available."""
+    board = chess.Board()
+    boards = [board.copy()]
+    for uci in moves:
+        board.push_uci(uci)
+        boards.append(board.copy())
+    yours = {i for i in range(max(from_ply, 0), len(moves)) if boards[i].turn == you}
+    ratings = rate_game(moves, judge, maia, twin.speed, {you: twin.rating, not you: twin.rating}, plies=yours)
+    if ratings is None:
+        return None
+    return [_highlight(boards[i], i, moves[i], r, twin.rating)
+            for i, r in enumerate(ratings) if r is not None and r.label in ("brilliant", "great")]
+
+
 def review_game(
     moves: list[str], you: chess.Color, twin: Twin, maia: MoveModel, judge: PositionJudge, from_ply: int = 0
 ) -> Review:
     better_elo = twin.elo(BETTER_LEVEL)
+    judge = _Remembering(judge)
     drops = score_game(moves, you, judge, from_ply)
     if drops is None:
         return Review("engine_failed", better_elo, [])
@@ -171,7 +237,10 @@ def review_game(
             kind=kind,
             explanation=text,
         ))
-    return Review("ok", better_elo, moments)
+    best = highlights(moves, you, twin, maia, judge, from_ply)
+    if best is None:
+        return Review("engine_failed", better_elo, [])
+    return Review("ok", better_elo, moments, best)
 
 
 def _legal(board: chess.Board, uci: str) -> chess.Move:

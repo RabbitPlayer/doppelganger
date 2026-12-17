@@ -106,14 +106,16 @@ class ScriptedJudge:
     """Stands in for Stockfish in review tests: a fixed score (centipawns for the side to move) and line for
     some positions, 0 and no line for the rest. Remembers which positions it was asked about."""
 
-    def __init__(self, cps: dict[str, int] | None = None, lines: dict[str, list[str]] | None = None):
+    def __init__(self, cps: dict[str, int] | None = None, lines: dict[str, list[str]] | None = None,
+                 seconds: dict[str, int] | None = None):
         self.cps = cps or {}
         self.lines = lines or {}
+        self.seconds = seconds or {}  # the second-best move's score for some positions
         self.asked: list[str] = []
 
     def evaluate(self, fen: str, depth: int) -> Evaluation | None:
         self.asked.append(fen)
-        return Evaluation(self.cps.get(fen, 0), list(self.lines.get(fen, [])))
+        return Evaluation(self.cps.get(fen, 0), list(self.lines.get(fen, [])), self.seconds.get(fen))
 
     def score_moves(self, fen: str, moves: list[str], depth: int) -> dict[str, int] | None:
         scores = {}

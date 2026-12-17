@@ -204,7 +204,7 @@ def test_review_returns_moments_with_sentences(monkeypatch, tmp_path):
 def test_review_without_engine_says_so(client):
     moves = uci_moves(REVIEW_SANS)
     data = client.post(REVIEW, json={"speed": "blitz", "you": "white", "moves": moves, "token": signed(moves)}).json()
-    assert data == {"status": "no_engine", "better_elo": 1850, "moments": []}
+    assert data == {"status": "no_engine", "better_elo": 1850, "moments": [], "highlights": []}
 
 
 @pytest.mark.parametrize("body, status, message", [
@@ -303,3 +303,10 @@ def test_try_move_rejects_bad_input(monkeypatch, tmp_path, fen, move):
     client = review_client(monkeypatch, tmp_path, ScriptedJudge())
     response = client.post(TRY, json=try_body(fen, move))
     assert response.status_code == 400
+
+
+def test_brilliant_moves_endpoint(client):
+    # the test service has no engine: the report just leaves the count out
+    assert client.get("/report/lichess/tester/brilliant").json() == {"status": "no_engine"}
+    assert client.get("/report/lichess/..%5Cx/brilliant").status_code == 404  # never a file name it didn't check
+    assert client.get("/report/elsewhere/tester/brilliant").status_code == 404

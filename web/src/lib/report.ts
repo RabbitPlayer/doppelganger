@@ -85,14 +85,15 @@ const WAKE_WAIT_MS = 120_000;
  * wakes it; until it's up, Hugging Face answers with its own page instead of ours. Then wait and try again,
  * for up to two minutes. Throws only if the backend can't be reached at all. */
 export async function callApi(path: string, init?: RequestInit): Promise<Response> {
-  const giveUp = Date.now() + WAKE_WAIT_MS;
+  // performance.now(), not Date.now(): Next.js refuses the clock while pre-rendering; this only measures a wait
+  const giveUp = performance.now() + WAKE_WAIT_MS;
   for (let attempt = 0; ; attempt++) {
     // A retry needs its own signal, or Next.js hands back the first answer (it memoizes identical fetches in a render).
     const retry = attempt > 0 ? { signal: new AbortController().signal } : {};
     const response = await fetch(`${API_URL}${path}`, { ...init, ...retry, headers: apiHeaders(init?.headers) });
     const ours = response.headers.get("content-type")?.includes("application/json");
     if (ours || response.status < 500) return response;
-    if (Date.now() > giveUp) return Response.json({ detail: WAKING }, { status: 503 });
+    if (performance.now() > giveUp) return Response.json({ detail: WAKING }, { status: 503 });
     await new Promise((resolve) => setTimeout(resolve, 3000));
   }
 }
@@ -113,6 +114,40 @@ export async function fetchReport(platform: Platform, username: string): Promise
     return { ok: false, status: response.status, message: body.detail ?? "Something went wrong building the report." };
   }
   return { ok: true, report: await response.json() };
+}
+
+/** A brilliant move (!!) from one of your recent games on Lichess or Chess.com. */
+export type BrilliantMove = {
+  game_id: string;
+  url: string;
+  played_at: number;
+  speed: string;
+  color: "white" | "black";
+  ply: number;
+  move_number: number;
+  fen: string; // the position before your move
+  uci: string;
+  san: string;
+  sacrificed: string;
+  win_before: number;
+  win_after: number;
+  explanation: string;
+};
+
+export type Brilliant =
+  | { status: "done"; games: number; count: number; moves: BrilliantMove[] }
+  | { status: "measuring" | "no_engine" | "failed" | "unavailable" };
+
+/** How many brilliant moves the player made in their newest games, if that's already known (never waits for it). */
+export async function fetchBrilliantCount(platform: Platform, username: string): Promise<number | null> {
+  try {
+    const response = await callApi(`/report/${platform}/${encodeURIComponent(username)}/brilliant`);
+    if (!response.ok) return null;
+    const result: Brilliant = await response.json();
+    return result.status === "done" ? result.count : null;
+  } catch {
+    return null;
+  }
 }
 
 const ENDING_NAMES: Record<string, string> = {

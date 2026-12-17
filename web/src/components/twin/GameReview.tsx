@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import type { Review } from "@/lib/review";
 
+import { HighlightCard } from "./HighlightCard";
 import { MomentCard } from "./MomentCard";
 
 type State = { kind: "loading" } | { kind: "done"; review: Review } | { kind: "error"; message: string };
@@ -110,8 +111,28 @@ export function GameReview({ platform, username, speed, you, game, fromPly, toke
   }
 
   const n = review.moments.length;
+  const best = review.highlights ?? [];
+  const brilliant = best.filter((h) => h.label === "brilliant").length;
   return (
     <section id="game-review" className="mt-6">
+      {best.length > 0 && (
+        <div id="best-moves" className="mb-8">
+          <h2 className="font-display text-2xl font-bold">
+            {brilliant > 0
+              ? `${brilliant} brilliant ${brilliant === 1 ? "move" : "moves"}!`
+              : `${best.length} great ${best.length === 1 ? "move" : "moves"}`}
+          </h2>
+          <p className="mt-1 text-sm text-ink/80">
+            Brilliant !! means you offered material (it could be taken) and it was the best move, one that few players at your rating
+            would find. Great ! means it was the only good move: every other move would have cost you a lot.
+          </p>
+          <ol className="mt-4 space-y-4">
+            {best.map((h, i) => (
+              <HighlightCard key={h.ply} highlight={h} index={i + 1} you={you} />
+            ))}
+          </ol>
+        </div>
+      )}
       <h2 className="font-display text-2xl font-bold">
         {n === 0
           ? "No big mistakes"

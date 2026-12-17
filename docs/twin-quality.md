@@ -148,3 +148,33 @@ move these numbers by about ±9 points). Lichess: its ratings rarely go below 75
 affected; the calibration used Chess.com players only.
 
 _Measured Dec 17, 2026._
+
+## Brilliant and great moves
+
+The after-game review and the Style Report celebrate your best moves, by fixed rules in `api/app/twin/move_ratings.py`
+(the live move ratings will use the same rules, so they always agree). Winning chances come from Stockfish at depth 12,
+with a fresh engine memory for every position (otherwise the same question got a different answer depending on what
+the engine had looked at before: 18 of 20 test positions differed).
+
+- **Great !**: the only good move. The second-best move would cost 10+ points of winning chances, the game was still
+  open (5-95%), you had more than one legal move, and it isn't simply taking back a piece that was just taken.
+- **Brilliant !!**: a good sacrifice few would find. Your move newly offers 2+ pawns of material (a piece the other
+  side can take for free, or with a cheaper piece, counted one capture ahead), is within 2 points of the best move,
+  Maia-2 gives it under 15% at your rating, you weren't already winning (under 95%) and still have 40%+ after it.
+
+A first version also counted pieces that were *already* attacked before the move. On the founder's newest games it
+found 5 "brilliant" moves, all of them a quiet move that left an attacked piece where it was (one knight was "given
+up" three moves in a row). Now only new risk counts. What it finds on the founder's games (Stockfish depth 12):
+
+| Account | Games | Brilliant moves | One every | Time to look |
+| --- | ---: | ---: | --- | ---: |
+| Chess.com Gamersweez (newest) | 300 | 9 | 33 games | 20 s |
+| Lichess imoglosing (all) | 104 | 6 | 17 games | 6 s |
+| Either account, newest 20 games | 20 | 0 | | 1-5 s |
+
+Checked by hand: 24...Rxd5 (exchange sacrifice, ...Rxd5 cxd5 Bxe3+) and 16.Bb5+ (...Kxb5 Rxd7) are real sacrifices;
+17.Nxc7 is a fork the engine doesn't take, which is why the sentence says "You offered your knight", not "gave up".
+The Style Report looks at your newest 20 games in the background (only moves that offer material *and* that Maia-2
+finds unlikely go to Stockfish) and keeps the result for a day; the share card shows the count once it's known.
+
+_Measured Dec 18, 2026._
