@@ -40,3 +40,22 @@ def test_friend_game_review_finds_48_rh7():
     assert (first.ply, first.move_number, first.played.san, first.better.san) == (94, 48, "Rh7", "cxb6")
     assert first.kind == "hanging_moved" and "rook on h7" in first.explanation
     assert len(review.moments) <= 3
+
+
+def test_friend_game_live_badges_agree_with_the_review():
+    from app.twin.service import TwinService
+
+    games = [game("e4 e5", speed="blitz", rating=1800, played_at=100 + i) for i in range(25)]
+    maia = FakeMaia(by_fen={fen_after(REVIEW_GAME[:94]): {"c5b6": 1.0}})
+    service = TwinService(load_games=lambda p, u: games, maia=maia, background=False, judge=judge)
+    ratings = service.rate("lichess", "friend", "blitz", MOVES)
+    assert ratings[94].label == "blunder"  # 48.Rh7
+    start = time.perf_counter()
+    review = service.review("lichess", "friend", "blitz", "white", MOVES)
+    assert time.perf_counter() - start < 5  # every position was already scored for the badges
+    assert review.moments and review.moments[0].ply == 94
+    for moment in review.moments:
+        assert ratings[moment.ply].label in ("inaccuracy", "mistake", "blunder")
+        assert ratings[moment.ply].drop == round(moment.drop, 1)
+    assert {h.ply: h.label for h in review.highlights} == {
+        ply: r.label for ply, r in ratings.items() if ply % 2 == 0 and r.label in ("brilliant", "great")}

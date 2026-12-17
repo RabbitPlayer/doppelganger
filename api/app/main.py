@@ -198,6 +198,36 @@ def twin_review(platform: str, username: str, body: ReviewRequest):
     return data
 
 
+class RateRequest(BaseModel):
+    speed: str
+    moves: list[str] = Field(default_factory=list, description="The game so far, in UCI")
+    plies: list[int] | None = Field(None, description="Which moves to rate (half-move index from 0); default all")
+    token: str | None = Field(None, description="The token from the twin's last move")
+
+
+@app.post("/twin/{platform}/{username}/rate")
+def twin_rate(platform: str, username: str, body: RateRequest):
+    """Live move ratings for a game played here: Brilliant / Great / Best / Good / Inaccuracy / Mistake / Blunder
+    for each move asked for, yours and the twin's. Labels only, never a better move (fair play)."""
+    _check_platform(platform)
+    _game_for_review(platform, username, ReviewRequest(speed=body.speed, you="white", moves=body.moves,
+                                                       token=body.token))
+    try:
+        ratings = twin_service.rate(platform, username, body.speed, body.moves, body.plies)
+    except NoEngine:
+        return {"status": "no_engine", "ratings": []}
+    except BadMove as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except PlayerNotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except SiteError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    if ratings is None:
+        return {"status": "engine_failed", "ratings": []}
+    return {"status": "ok",
+            "ratings": [{"ply": ply, "label": r.label, "symbol": r.symbol} for ply, r in sorted(ratings.items())]}
+
+
 class TryRequest(BaseModel):
     fen: str = Field(description="The moment's position (before your move)")
     move: str = Field(description="The move you're trying, in UCI")

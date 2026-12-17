@@ -16,6 +16,8 @@ Stockfish only judges here. Maia-2's probability says how surprising a move is f
 
 from __future__ import annotations
 
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -26,6 +28,7 @@ from .maia import MoveModel
 from .player import VALUES, win_pct
 
 RATING_DEPTH = 12  # Stockfish depth for every rated position (the after-game review uses the same)
+SCORE_CACHE_SIZE = 20_000  # positions remembered for all players (~20 MB)
 
 INACCURACY, MISTAKE, BLUNDER = 5.0, 10.0, 15.0
 BEST_WITHIN = 2.0
@@ -54,6 +57,37 @@ class MoveRating:
     win_after: float  # mover's winning chances after the move
     sacrificed: str | None = None  # brilliant: the piece given up ("bishop")
     maia_prob: float | None = None  # brilliant: Maia-2's chance for this move at the mover's rating
+
+
+class ScoreCache:
+    """Remembers the engine's score of each position (and depth) for every player: each analysis starts with a fresh
+    engine memory, so the same question always gets the same answer. The live badges and then the after-game review of
+    the same game ask about the same positions, so the review is quick. The +100 / +200 safety check's questions pass
+    straight through. A stopped engine's "no answer" isn't remembered (it restarts on the next question)."""
+
+    def __init__(self, judge: PositionJudge, size: int = SCORE_CACHE_SIZE):
+        self.judge = judge
+        self.size = size
+        self._answers: OrderedDict[tuple[str, int], Evaluation] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def evaluate(self, fen: str, depth: int) -> Evaluation | None:
+        key = (fen, depth)
+        with self._lock:
+            if key in self._answers:
+                self._answers.move_to_end(key)
+                return self._answers[key]
+        answer = self.judge.evaluate(fen, depth)  # outside the lock: other players needn't wait for this one
+        if answer is not None:
+            with self._lock:
+                self._answers[key] = answer
+                self._answers.move_to_end(key)
+                while len(self._answers) > self.size:
+                    self._answers.popitem(last=False)
+        return answer
+
+    def score_moves(self, fen: str, moves: list[str], depth: int) -> dict[str, int] | None:
+        return self.judge.score_moves(fen, moves, depth)
 
 
 def _risks(position: chess.Board, me: chess.Color) -> dict[chess.Square, tuple[int, chess.PieceType]]:

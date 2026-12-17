@@ -16,6 +16,7 @@ from .book import MIN_SPEED_GAMES
 from .brilliant import find_brilliant, save_brilliant, saved_brilliant
 from .evaluate import measure, save_quality, saved_quality
 from .maia import MoveModel, model_type
+from .move_ratings import MoveRating, ScoreCache, rate_game
 from .player import LEVELS, Choice, GameOver, Twin, choose_move, level_info, make_twin
 from .review import BETTER_LEVEL, PositionJudge, Review, TryResult, review_game, try_move
 
@@ -42,7 +43,8 @@ class TwinService:
     ):
         self.load_games = load_games
         self.maia = maia
-        self.judge = judge  # Stockfish safety check for +100 / +200; None = no check
+        # Stockfish: the +100 / +200 safety check, the review and the move ratings; None = not installed
+        self.judge = ScoreCache(judge) if judge is not None else None
         self.background = background  # tests run the quality check right away instead of in a thread
         self._players: OrderedDict[tuple[str, str], tuple[float, list[Game], dict[str, Twin]]] = OrderedDict()
         self._lock = threading.Lock()
@@ -202,6 +204,21 @@ class TwinService:
             return Review("no_engine", twin.elo(BETTER_LEVEL), [])
         color = chess.WHITE if you == "white" else chess.BLACK
         return review_game(moves, color, twin, self.maia, self.judge, from_ply)
+
+    def rate(self, platform: str, username: str, speed: str, moves: list[str],
+             plies: list[int] | None = None) -> dict[int, MoveRating] | None:
+        """Live move ratings: a rating for the moves at `plies` (default: all), yours and the twin's, by the review's
+        rules and depth. None if the engine stopped (it restarts on the next question)."""
+        self._replay(moves)
+        twin = self._twin(platform, username, speed)
+        if self.judge is None:
+            raise NoEngine("Move ratings need the chess engine on the server.")
+        elos = {chess.WHITE: twin.rating, chess.BLACK: twin.rating}  # as in the review, so they agree
+        wanted = None if plies is None else set(plies)
+        ratings = rate_game(moves, self.judge, self.maia, twin.speed, elos, plies=wanted)
+        if ratings is None:
+            return None
+        return {ply: r for ply, r in enumerate(ratings) if r is not None}
 
     def try_move(self, fen: str, move: str, played: str) -> TryResult:
         """Judge a "Try again" move in a review moment's position."""
