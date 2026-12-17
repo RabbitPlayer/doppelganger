@@ -47,10 +47,11 @@ def deploy(space: str, token: str) -> None:
         raise SystemExit("api/ has changes that aren't committed yet. Commit them first, then deploy.")
     owner = space.split("/")[0]
     basic = base64.b64encode(f"{owner}:{token}".encode()).decode()
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_COUNT": "2",
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_COUNT": "3",
            "GIT_CONFIG_KEY_0": "http.https://huggingface.co/.extraHeader",
            "GIT_CONFIG_VALUE_0": f"Authorization: Basic {basic}",
-           "GIT_CONFIG_KEY_1": "credential.helper", "GIT_CONFIG_VALUE_1": ""}  # no login pop-ups
+           "GIT_CONFIG_KEY_1": "credential.helper", "GIT_CONFIG_VALUE_1": "",  # no login pop-ups
+           "GIT_CONFIG_KEY_2": "protocol.version", "GIT_CONFIG_VALUE_2": "1"}  # HF's server fails git's v2 fetch
     url = f"https://huggingface.co/spaces/{space}"
     remote = git("ls-remote", url, "refs/heads/main", env=env).split()
     parents = []
