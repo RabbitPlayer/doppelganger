@@ -146,6 +146,18 @@ Docker Spaces need PRO, $9/month; if so, pay for PRO rather than Fly.io / Railwa
   reads it; `deploy_space.py` sends the committed `api/` tree to the Space as one new commit (git commit-tree, no project
   history), passing the token to git through environment config; `--status`, `--logs build|run`. `play_check.py` and
   `review_check.py` take `--live`.
+- Step 5 part 1 + step 6 (backend live): the founder bought HF PRO and made the Space `Rabb1tmills/doppelganger-api`
+  (private, Docker, CPU basic), address `https://rabb1tmills-doppelganger-api.hf.space`, plus two fine-grained tokens
+  limited to it (deploy = write, website = read). First build ~1 min (Google Drive downloads worked). Cloud checks: no
+  token -> 404 (private), HF token only -> `/health` 200 but API 401, both keys -> Lichess imoglosing (104 games) and
+  Chess.com Gamersweez (679 games) import fine, Stockfish on; `review_check.py --live` still gives 48.Rh7, 12.Bb5+,
+  8.e5 (12.4 s, first load); `play_check.py --live` 18 games all finished, replies 0.25-0.45 s from the PC (one 4.6 s).
+- Sleep: the Space's runtime says `gcTimeout` 172800 s (48 h without visitors), not adjustable on CPU basic. Cold start
+  measured with pause -> restart: server answers after 5 s, Chess.com import 6 s, first Maia-2 move 5 s (~17 s). While
+  it's down, HF answers with its own 503 HTML page. `callApi()` (`web/src/lib/report.ts`) retries such answers every
+  3 s for up to 2 minutes, then shows "The twin server is waking up…"; the loading screens mention the wake-up. Checked
+  with the site on the PC against the paused Space: woke 10 s later -> twin page in 38 s; stayed paused -> message
+  after 2 min. A real wake after 48 h asleep hasn't been seen yet: check it once.
 
 ### Next steps (in order)
 
@@ -270,6 +282,11 @@ with the same `GAME_SECRET` (PowerShell: `$env:GAME_SECRET = "local-check"` in b
   for a *visible* element (`offsetParent !== null`), or they click a hidden copy.
 - The Windows console (cp1251) can't print "→": check scripts call `sys.stdout.reconfigure(encoding="utf-8")`.
 - Next.js 16 `next dev` writes to `.next/dev`, so `npm run build` can run while the dev server is up.
+- Hugging Face Spaces: git's v2 fetch fails there ("expected 'acknowledgments'"), so `deploy_space.py` uses protocol v1;
+  the Space README's `short_description` must be 60 characters or fewer; a private Space answers 404 without a token;
+  a restart through the API keeps the old copy answering until the new one is up (pause first to test a cold start).
+- Next.js memoizes identical GET `fetch` calls within one render: a retry loop gets the first answer back unless each
+  retry passes its own `AbortController` signal (see `callApi`).
 - Headless Edge screenshots can't go below ~500 px wide (pages look cut off). For phone checks use
   `scripts/ui_check.py --phone`, which emulates a real 390 px screen.
 

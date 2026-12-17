@@ -76,10 +76,31 @@ export function apiHeaders(extra?: HeadersInit): Headers {
   return headers;
 }
 
+/** Said when the backend is still asleep after we waited for it. */
+export const WAKING =
+  "The twin server is waking up (it sleeps after two days without visitors). Please try again in a minute.";
+const WAKE_WAIT_MS = 120_000;
+
+/** Call the backend from the server. The live backend sleeps after two days without visitors and the next call
+ * wakes it; until it's up, Hugging Face answers with its own page instead of ours. Then wait and try again,
+ * for up to two minutes. Throws only if the backend can't be reached at all. */
+export async function callApi(path: string, init?: RequestInit): Promise<Response> {
+  const giveUp = Date.now() + WAKE_WAIT_MS;
+  for (let attempt = 0; ; attempt++) {
+    // A retry needs its own signal, or Next.js hands back the first answer (it memoizes identical fetches in a render).
+    const retry = attempt > 0 ? { signal: new AbortController().signal } : {};
+    const response = await fetch(`${API_URL}${path}`, { ...init, ...retry, headers: apiHeaders(init?.headers) });
+    const ours = response.headers.get("content-type")?.includes("application/json");
+    if (ours || response.status < 500) return response;
+    if (Date.now() > giveUp) return Response.json({ detail: WAKING }, { status: 503 });
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
+}
+
 export async function fetchReport(platform: Platform, username: string): Promise<ReportResult> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}/report/${platform}/${encodeURIComponent(username)}`, { headers: apiHeaders() });
+    response = await callApi(`/report/${platform}/${encodeURIComponent(username)}`);
   } catch {
     return {
       ok: false,

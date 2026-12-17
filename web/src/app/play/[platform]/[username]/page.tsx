@@ -41,7 +41,8 @@ function Loading() {
     <div className="mt-16 max-w-xl" role="status">
       <p className="font-display text-3xl font-bold">Building your twin…</p>
       <p className="mt-3 text-muted">
-        We&apos;re reading your games to learn your openings. Big accounts can take up to a minute the first time.
+        We&apos;re reading your games to learn your openings. Big accounts can take up to a minute the first time. If nobody has visited for a couple of days, the
+        server first needs about half a minute to wake up.
       </p>
       <div className="mt-6 h-1.5 w-48 overflow-hidden rounded-full bg-square">
         <div className="h-full w-1/3 animate-pulse rounded-full bg-ink" />
