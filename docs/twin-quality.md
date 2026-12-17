@@ -69,3 +69,26 @@ Gamersweez's bullet twin (rating 1593), 30 games per pairing, colours swapped ea
 Without the check, +200 was no stronger than Twin (asking Maia-2 for a higher rating barely changes how
 strong it plays). With it, the order is right: Twin < +100 < +200. Bots punish blunders every time, so
 the gaps against a human will be smaller than these scores suggest.
+
+## Repeats: going back and forth
+
+Two users saw the twin move a knight back and forth (4 times in one game). Maia-2 looks at one position at a
+time and doesn't remember the game, so nothing stopped it from undoing its own moves. Now a likely move that
+goes straight back, puts the twin's pieces back where they stood in its last 4 moves, or repeats a position keeps
+only 2% of its chance (captures, pawn moves, castling, getting out of check and saving a piece in danger never
+count). When Maia-2's own estimate gives the twin under 30%, it may still repeat a position: a draw suits it then.
+
+Each level plays itself, Gamersweez's bullet twin (rating 1580), 60 games per level, same random seed before and
+after (`scripts/level_match.py chesscom Gamersweez --compare repeats --games 60 --seed 7`):
+
+| Level | Straight-back moves | Repeated positions | Games with 4+ shuffles by one side | Threefold draws |
+| --- | --- | --- | --- | --- |
+| Twin, before → after | 262 → 129 | 46 → 7 | 24 → 10 | 8 → 1 |
+| Twin +100, before → after | 361 → 165 | 102 → 30 | 27 → 14 | 17 → 6 |
+| Twin +200, before → after | 427 → 224 | 127 → 36 | 37 → 17 | 25 → 6 |
+
+Is it still human? In the player's own 356 bullet games, 1.7% of their moves go straight back (174 of 10,501).
+The Twin now does it in 2.0% of its moves (before: 4.6%). Move-match doesn't change: it is measured one position
+at a time, without the game's history.
+
+_Measured Dec 17, 2026._

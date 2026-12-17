@@ -173,6 +173,19 @@ Docker Spaces need PRO, $9/month; if so, pay for PRO rather than Fly.io / Railwa
   fresh **public** https://github.com/RabbitPlayer/doppelganger got the clean history (checked logged out: old commit
   codes 422, PLAN.md 404). Vercel must be reconnected to the new repo (Settings > Git), or pushes won't redeploy.
 
+### Session 7 (2026-12-17): feedback from 3 users, in progress
+
+Founder's list (order 1, 2, 3, 5, 4; plan approved): 1 twin shuffles pieces back and forth, 2 twin too strong for
+low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU / EN).
+- Item 1, repeats (done, test-first, `tests/test_repeats.py`): `repeats()` / `repeats_to_avoid()` in `player.py`. A likely
+  move that goes straight back, puts the twin's pieces back where they stood in its last 4 moves, or repeats a position
+  keeps 2% of its chance (`REPEAT_FACTOR`), only when other likely moves exist. Never counted: captures, pawn moves,
+  castling, out of check, moving a piece in danger. Under 30% by Maia-2's own estimate (`Maia2.win_chance`, the value
+  head; no engine) it may repeat a *position* (a draw suits it). Self-play, 60 games a level, seed 7: Twin shuffles
+  262 -> 129, repeated positions 46 -> 7, threefold draws 8 -> 1 (+100 / +200 similar). The Twin now goes straight
+  back in 2.0% of its moves; the founder does in 1.7% (bullet). Numbers in `docs/twin-quality.md`.
+  `level_match.py --compare repeats` (`--no-repeat-rule` for the old twin).
+
 ### Next steps (in order)
 
 1. **Founder re-tests** the fixes: play Twin +200 again (is it now a fair challenge, too hard, still
