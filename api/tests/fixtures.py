@@ -66,8 +66,10 @@ def game(
 class FakeMaia:
     """Stands in for Maia-2 in tests: same answers every time, and remembers what it was asked."""
 
-    def __init__(self, probs: dict[str, float] | None = None, by_fen: dict[str, dict[str, float]] | None = None):
+    def __init__(self, probs: dict[str, float] | None = None, by_fen: dict[str, dict[str, float]] | None = None,
+                 win: float = 0.5):
         self.probs = probs  # fixed answer; None = every legal move equally likely
+        self.win = win  # win_chance's fixed answer for the side to move
         self.by_fen = by_fen or {}  # answers for particular positions (win over `probs`)
         self.calls: list[tuple[str, int, int, str]] = []
 
@@ -82,6 +84,9 @@ class FakeMaia:
 
     def move_probs_many(self, items: list[tuple[str, int, int]], speed: str) -> list[dict[str, float]]:
         return [self.move_probs(fen, a, b, speed) for fen, a, b in items]
+
+    def win_chance(self, fen: str, elo_self: int, elo_oppo: int, speed: str) -> float:
+        return self.win
 
 
 class FakeJudge:

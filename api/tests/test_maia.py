@@ -78,3 +78,13 @@ def test_one_move_is_fast_on_cpu(maia):
     seconds = time.perf_counter() - start
     print(f"one Maia-2 move on CPU: {seconds * 1000:.0f} ms")
     assert seconds < 2
+
+
+@pytest.mark.maia
+@needs_models
+def test_win_chance_is_for_the_side_to_move(maia):
+    start = maia.win_chance(chess.STARTING_FEN, 1500, 1500, "blitz")
+    assert 0.35 < start < 0.65
+    white_up_a_queen = "rnb1kbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR {} KQkq - 0 3"
+    assert maia.win_chance(white_up_a_queen.format("w"), 1500, 1500, "blitz") > 0.75  # White to move: good for White
+    assert maia.win_chance(white_up_a_queen.format("b"), 1500, 1500, "blitz") < 0.25  # Black to move: bad for Black

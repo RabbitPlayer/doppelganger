@@ -52,6 +52,8 @@ class MoveModel(Protocol):
 
     def move_probs_many(self, items: list[tuple[str, int, int]], speed: str) -> list[dict[str, float]]: ...
 
+    def win_chance(self, fen: str, elo_self: int, elo_oppo: int, speed: str) -> float: ...
+
 
 class Maia2:
     """The real Maia-2. One instance is shared by the whole server."""
@@ -88,6 +90,15 @@ class Maia2:
             loaded = self._model(model_type(speed))
             probs, _win_prob = inference.inference_each(loaded, self._prepared, fen, elo_self, elo_oppo)
         return probs
+
+    def win_chance(self, fen: str, elo_self: int, elo_oppo: int, speed: str) -> float:
+        """Maia-2's own estimate (0-1) of how often the side to move wins from here, between players of these ratings."""
+        from maia2 import inference
+
+        with self._lock:
+            loaded = self._model(model_type(speed))
+            _probs, white_wins = inference.inference_each(loaded, self._prepared, fen, elo_self, elo_oppo)
+        return white_wins if fen.split(" ")[1] == "w" else 1 - white_wins
 
     def move_probs_many(self, items: list[tuple[str, int, int]], speed: str) -> list[dict[str, float]]:
         """Same as move_probs for many positions at once (much faster). items: (fen, elo_self, elo_oppo)."""

@@ -14,6 +14,12 @@ and the twin skips the ones that throw away too much of its winning chances: blu
 mistakes and blunders at +200 (Lichess's definitions). It then picks among the rest by Maia's
 probabilities as usual, so Maia still chooses the move; Stockfish only judges. "Twin" is never
 checked: it plays like you, mistakes included.
+
+Repeats (every level, after the book): Maia-2 looks at one position at a time and doesn't remember the game, so the
+twin could undo its own moves (users saw a knight go back and forth 4 times). A move that repeats keeps only a small
+part of its chance, as long as the twin has other likely moves. When Maia-2 itself rates the twin's chances as low, a
+repetition draw would suit it, so then it may repeat a position (only that leads to a draw; going back and forth while
+the opponent makes progress doesn't).
 """
 
 from __future__ import annotations
@@ -41,6 +47,11 @@ GUARD = {"plus100": 15.0, "plus200": 10.0}
 GUARD_KIND = {"plus100": "blunders", "plus200": "mistakes or blunders"}
 GUARD_CANDIDATES = 5
 JUDGE_DEPTH = 10  # a quick look: about 0.1 s
+
+REPEAT_FACTOR = 0.02  # a move that repeats keeps 2% of its chance
+REPEAT_WINDOW = 4  # "pieces back where they stood": compared with the twin's last 4 moves
+CLEARLY_WORSE = 0.30  # Maia-2's own estimate of the twin's chances; below this the twin may repeat (for a draw)
+VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
 
 
 class MoveJudge(Protocol):
@@ -108,13 +119,80 @@ def level_info(rating: int) -> list[dict]:
     return levels
 
 
-def sample_maia(probs: dict[str, float], rng: random.Random, min_prob: float = MIN_MAIA_PROB) -> str:
-    """Pick a move at random using Maia's probabilities, skipping moves below min_prob."""
+def sample_maia(
+    probs: dict[str, float], rng: random.Random, min_prob: float = MIN_MAIA_PROB, avoid: frozenset | set = frozenset()
+) -> str:
+    """Pick a move at random using Maia's probabilities, skipping moves below min_prob. Moves in `avoid` (repeats)
+    keep only REPEAT_FACTOR of their chance; an unlikely move never takes their place."""
     likely = {m: p for m, p in probs.items() if p >= min_prob}
     if not likely:  # every move is unlikely (many equal choices): just use them all
         likely = probs
     moves = list(likely)
-    return rng.choices(moves, weights=[likely[m] for m in moves])[0]
+    return rng.choices(moves, weights=[likely[m] * (REPEAT_FACTOR if m in avoid else 1) for m in moves])[0]
+
+
+def _setup(board: chess.Board, color: chess.Color) -> frozenset:
+    """Where this side's pieces stand."""
+    return frozenset((square, piece.piece_type) for square, piece in board.piece_map().items() if piece.color == color)
+
+
+def _in_danger(board: chess.Board, square: chess.Square) -> bool:
+    """Is the piece on this square attacked by a cheaper piece, or attacked and not defended?"""
+    piece = board.piece_at(square)
+    attackers = board.attackers(not piece.color, square)
+    if not attackers:
+        return False
+    if not board.attackers(piece.color, square):
+        return True
+    return min(VALUES[board.piece_type_at(a)] for a in attackers) < VALUES[piece.piece_type]
+
+
+def _repeats_position(board: chess.Board, move: chess.Move) -> bool:
+    board.push(move)
+    try:
+        return board.is_repetition(2)
+    finally:
+        board.pop()
+
+
+def repeats(board: chess.Board, moves) -> set[str]:
+    """Which of these moves (UCI) repeat: they bring back a position already seen in this game, move a piece straight
+    back to where it just came from, or put the side to move's pieces back where they stood within its last
+    REPEAT_WINDOW moves (a piece going back and forth). Never a repeat: captures, pawn moves and castling (they can't
+    be undone), moves out of check, moving a piece in danger."""
+    if board.is_check():
+        return set()
+    me = board.turn
+    last = board.move_stack[-2] if len(board.move_stack) >= 2 else None  # this side's previous move
+    earlier, replay = set(), board.copy()
+    for _ in range(min(2 * REPEAT_WINDOW, len(replay.move_stack))):
+        replay.pop()
+        earlier.add(_setup(replay, me))
+    found = set()
+    for uci in moves:
+        move = chess.Move.from_uci(uci)
+        if (board.is_capture(move) or board.is_castling(move) or board.piece_type_at(move.from_square) == chess.PAWN
+                or _in_danger(board, move.from_square)):
+            continue
+        if last and (move.from_square, move.to_square) == (last.to_square, last.from_square):
+            found.add(uci)
+            continue
+        board.push(move)
+        try:
+            if board.is_repetition(2) or _setup(board, me) in earlier:
+                found.add(uci)
+        finally:
+            board.pop()
+    return found
+
+
+def repeats_to_avoid(board: chess.Board, probs: dict[str, float], maia: MoveModel, twin: Twin, elo: int) -> set[str]:
+    """The likely moves that repeat. When Maia-2 rates the twin's chances as clearly worse, the ones that repeat a
+    position stay allowed (a repetition draw would suit it)."""
+    found = repeats(board, [m for m, p in probs.items() if p >= MIN_MAIA_PROB])
+    if found and maia.win_chance(board.fen(), elo, twin.rating, twin.speed) < CLEARLY_WORSE:
+        return {m for m in found if not _repeats_position(board, chess.Move.from_uci(m))}
+    return found
 
 
 def guard(board: chess.Board, probs: dict[str, float], level: str, judge: MoveJudge | None) -> tuple[dict[str, float], int, int] | None:
@@ -134,7 +212,8 @@ def guard(board: chess.Board, probs: dict[str, float], level: str, judge: MoveJu
 
 
 def choose_move(
-    board: chess.Board, twin: Twin, level: str, maia: MoveModel, rng: random.Random, judge: MoveJudge | None = None
+    board: chess.Board, twin: Twin, level: str, maia: MoveModel, rng: random.Random, judge: MoveJudge | None = None,
+    avoid_repeats: bool = True,
 ) -> Choice:
     if level not in LEVELS:
         raise ValueError(f"Unknown level '{level}'")
@@ -158,15 +237,16 @@ def choose_move(
 
     elo = twin.elo(level)
     probs = maia.move_probs(board.fen(), elo, twin.rating, twin.speed)
+    avoid = repeats_to_avoid(board, probs, maia, twin, elo) if avoid_repeats else set()
     checked = guard(board, probs, level, judge)
     skipped = 0
     if checked is None:
-        uci = sample_maia(probs, rng)
+        uci = sample_maia(probs, rng, avoid=avoid)
     else:
         kept, skipped, total = checked
         likely = {m: q for m, q in kept.items() if q >= MIN_MAIA_PROB}
         if likely:
-            uci = sample_maia(likely, rng)
+            uci = sample_maia(likely, rng, avoid=avoid)
         else:  # only unlikely moves passed: play the likeliest of them
             uci = max(kept, key=kept.get)
     p = probs[uci]
