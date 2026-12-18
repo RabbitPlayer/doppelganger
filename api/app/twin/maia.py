@@ -14,6 +14,8 @@ import threading
 from pathlib import Path
 from typing import Protocol
 
+from ..lang import t
+
 MODEL_DIR = Path(__file__).resolve().parents[2] / "models" / "maia2"
 
 # Maia-2 has two models. Faster games use the blitz one, slower games the rapid one.
@@ -39,9 +41,9 @@ def maia_bucket(elo: int) -> int:
 def bucket_label(elo: int) -> str:
     bucket = maia_bucket(elo)
     if bucket == 1000:
-        return "under 1100"
+        return t("under 1100", "ниже 1100")
     if bucket == MAIA_HIGH:
-        return "2000+"
+        return t("2000+", "от 2000")
     return f"{bucket}–{bucket + 99}"
 
 

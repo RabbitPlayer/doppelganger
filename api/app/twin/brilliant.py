@@ -1,7 +1,8 @@
 """Brilliant moves on the Style Report: your !! moves in your newest games, by the same rules as the review.
 
 Cheap on purpose: a brilliant move must give up material (a rule, no engine) and be a move Maia-2 thinks few players
-would find, so Stockfish only looks at the few moves that pass both. Saved for a day, like move-match."""
+would find, so Stockfish only looks at the few moves that pass both. Saved for a day, like move-match: only the facts,
+because the sentence is written in the language of whoever reads it (with_sentences)."""
 
 from __future__ import annotations
 
@@ -59,9 +60,15 @@ def find_brilliant(games: list[Game], maia: MoveModel, judge: PositionJudge, rec
                 "game_id": game.id, "url": game.url, "played_at": game.played_at, "speed": game.speed,
                 "color": game.my_color, "ply": ply, "move_number": ply // 2 + 1, "fen": fen, "uci": moves[ply],
                 "san": san, "sacrificed": rating.sacrificed, "win_before": rating.win_before,
-                "win_after": rating.win_after, "explanation": brilliant_sentence(rating, elos[me]),
+                "win_after": rating.win_after, "maia_prob": rating.maia_prob or 0.0, "elo": elos[me],
             })
     return {"games": len(newest), "count": len(found), "moves": found}
+
+
+def with_sentences(result: dict) -> dict:
+    """The saved facts plus one sentence per move, in the reader's language."""
+    moves = [{**m, "explanation": brilliant_sentence(m["sacrificed"], m["maia_prob"], m["elo"])} for m in result["moves"]]
+    return {**result, "moves": moves}
 
 
 def brilliant_file(platform: str, username: str):
@@ -76,6 +83,8 @@ def saved_brilliant(platform: str, username: str, max_age: int = MAX_AGE) -> dic
         return None
     result = json.loads(path.read_text(encoding="utf-8"))
     if time.time() - result.get("measured_at", 0) > max_age:
+        return None
+    if any("maia_prob" not in m for m in result["moves"]):  # saved before there was Russian: look again
         return None
     return result
 

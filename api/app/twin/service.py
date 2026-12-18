@@ -11,9 +11,10 @@ from collections.abc import Callable
 import chess
 
 from ..importers import Game
+from ..lang import t
 from ..report import SPEED_ORDER
 from .book import MIN_SPEED_GAMES
-from .brilliant import find_brilliant, save_brilliant, saved_brilliant
+from .brilliant import find_brilliant, save_brilliant, saved_brilliant, with_sentences
 from .evaluate import measure, save_quality, saved_quality
 from .maia import MoveModel, model_type
 from .move_ratings import MoveRating, ScoreCache, rate_game
@@ -49,7 +50,7 @@ class TwinService:
         self._players: OrderedDict[tuple[str, str], tuple[float, list[Game], dict[str, Twin]]] = OrderedDict()
         self._lock = threading.Lock()
         self._measuring: set[tuple[str, str]] = set()
-        self._failed: dict[tuple[str, str], str] = {}
+        self._failed: dict[tuple[str, str], str] = {}  # what went wrong (the error's name)
         self._finding: set[tuple[str, str]] = set()  # brilliant moves being looked for
         self._find_failed: dict[tuple[str, str], str] = {}
 
@@ -112,7 +113,8 @@ class TwinService:
             if key in self._measuring:
                 return {"status": "measuring"}
             if key in self._failed:
-                return {"status": "failed", "message": self._failed[key]}
+                return {"status": "failed", "message": t(f"Couldn't measure move-match ({self._failed[key]}).",
+                                                          f"Не получилось измерить сходство ({self._failed[key]}).")}
             cached = self._players.get(key)
             if cached is None:
                 return {"status": "not_started"}
@@ -126,7 +128,7 @@ class TwinService:
                 save_quality(platform, username, measure(games, self.maia))
             except Exception as exc:  # shown on the page instead of the numbers
                 with self._lock:
-                    self._failed[key] = f"Couldn't measure move-match ({type(exc).__name__})."
+                    self._failed[key] = type(exc).__name__
             finally:
                 with self._lock:
                     self._measuring.discard(key)
@@ -143,14 +145,16 @@ class TwinService:
         key = (platform, username.lower())
         saved = saved_brilliant(platform, username)
         if saved:
-            return {"status": "done", **saved}
+            return {"status": "done", **with_sentences(saved)}
         if self.judge is None:
             return {"status": "no_engine"}
         with self._lock:
             if key in self._finding:
                 return {"status": "measuring"}
             if key in self._find_failed:  # said once; the next visit tries again
-                return {"status": "failed", "message": self._find_failed.pop(key)}
+                error = self._find_failed.pop(key)
+                return {"status": "failed", "message": t(f"Couldn't look for brilliant moves ({error}).",
+                                                          f"Не получилось поискать блестящие ходы ({error}).")}
             self._finding.add(key)
 
         def run() -> None:
@@ -159,7 +163,7 @@ class TwinService:
                                                                   self.judge))
             except Exception as exc:  # the report then just leaves the count out
                 with self._lock:
-                    self._find_failed[key] = f"Couldn't look for brilliant moves ({type(exc).__name__})."
+                    self._find_failed[key] = type(exc).__name__
             finally:
                 with self._lock:
                     self._finding.discard(key)
@@ -212,7 +216,8 @@ class TwinService:
         self._replay(moves)
         twin = self._twin(platform, username, speed)
         if self.judge is None:
-            raise NoEngine("Move ratings need the chess engine on the server.")
+            raise NoEngine(t("Move ratings need the chess engine on the server.",
+                             "Для оценки ходов на сервере нужен шахматный движок."))
         elos = {chess.WHITE: twin.rating, chess.BLACK: twin.rating}  # as in the review, so they agree
         wanted = None if plies is None else set(plies)
         ratings = rate_game(moves, self.judge, self.maia, twin.speed, elos, plies=wanted)
@@ -223,32 +228,35 @@ class TwinService:
     def try_move(self, fen: str, move: str, played: str) -> TryResult:
         """Judge a "Try again" move in a review moment's position."""
         if self.judge is None:
-            raise NoEngine("The review needs the chess engine on the server.")
+            raise NoEngine(t("The review needs the chess engine on the server.",
+                             "Для разбора на сервере нужен шахматный движок."))
         try:
             result = try_move(fen, move, played, self.judge)
         except ValueError as exc:
             raise BadMove(str(exc)) from exc
         if result is None:  # installed, but it stopped (crashed); it starts again on the next question
-            raise NoEngine("The chess engine stopped while checking your move. Please try again.")
+            raise NoEngine(t("The chess engine stopped while checking your move. Please try again.",
+                             "Шахматный движок остановился во время проверки хода. Попробуй ещё раз."))
         return result
 
     def _replay(self, moves: list[str]) -> chess.Board:
         """The position after `moves` (UCI, from the start), checking every move is legal."""
         if len(moves) > MAX_MOVES:
-            raise BadMove("That game is too long.")
+            raise BadMove(t("That game is too long.", "Слишком длинная партия."))
         board = chess.Board()
         for i, uci in enumerate(moves):
             try:
                 move = chess.Move.from_uci(uci)
             except ValueError:
-                raise BadMove(f"'{uci}' isn't a move.") from None
+                raise BadMove(t(f"'{uci}' isn't a move.", f"«{uci}» не похоже на ход.")) from None
             if move not in board.legal_moves:
-                raise BadMove(f"Move {i + 1} ({uci}) isn't legal in that position.")
+                raise BadMove(t(f"Move {i + 1} ({uci}) isn't legal in that position.",
+                                f"Ход {i + 1} ({uci}) в этой позиции невозможен."))
             board.push(move)
         return board
 
     def _twin(self, platform: str, username: str, speed: str) -> Twin:
         _games, twins = self._player(platform, username, refresh=False)
         if speed not in twins:
-            raise BadMove(f"No {speed} games for this player.")
+            raise BadMove(t(f"No {speed} games for this player.", "У этого игрока нет партий с таким контролем времени."))
         return twins[speed]

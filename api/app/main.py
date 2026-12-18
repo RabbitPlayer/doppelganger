@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .importers import USERNAME_RE, PlayerNotFound, SiteError, load_games
+from .lang import language, t
 from .report import build_report
 from .twin.judge import shared_judge
 from .twin.maia import shared_maia
@@ -25,8 +26,11 @@ from .twin.signing import GameKey, GameSigner
 
 judge = shared_judge()
 signer = GameSigner.from_env()  # stamps every game played here (fair play: see twin/signing.py)
-NOT_SIGNED = "This game wasn't played against your twin here, so it can't go on or be reviewed. Start a new game."
-NOT_REVIEWED = "This position isn't from one of your reviewed games."
+NOT_SIGNED = (  # (English, Russian)
+    "This game wasn't played against your twin here, so it can't go on or be reviewed. Start a new game.",
+    "Эта партия сыграна не здесь против твоего двойника, поэтому её нельзя продолжить или разобрать. Начни новую.",
+)
+NOT_REVIEWED = ("This position isn't from one of your reviewed games.", "Эта позиция не из твоих разобранных партий.")
 API_KEY = os.environ.get("API_KEY") or None  # the live server's lock (see check_key below); unset on your PC
 LOCKED = "This server only answers the Doppelganger website."
 
@@ -57,6 +61,14 @@ async def check_key(request: Request, call_next):
         if not hmac.compare_digest(given.encode(), API_KEY.encode()):
             return JSONResponse({"detail": LOCKED}, status_code=401)
     return await call_next(request)
+
+
+@app.middleware("http")
+async def set_language(request: Request, call_next):
+    """?lang=ru: everything this answer says is in Russian (default: English)."""
+    with language(request.query_params.get("lang")):
+        return await call_next(request)
+
 
 # One import at a time, so we never hit Lichess or Chess.com with parallel requests.
 _import_lock = threading.Lock()
@@ -97,7 +109,7 @@ def report_brilliant(platform: str, username: str):
     """Brilliant moves (!!) in the player's newest games; looked for in the background, saved for a day."""
     _check_platform(platform)
     if not USERNAME_RE.match(username):
-        raise HTTPException(404, "Unknown player.")
+        raise HTTPException(404, t("Unknown player.", "Неизвестный игрок."))
     return twin_service.brilliant(platform, username)
 
 
@@ -135,7 +147,7 @@ def _game_for_move(platform: str, username: str, body: MoveRequest) -> GameKey:
         return game
     if len(body.moves) <= 1:
         return GameKey(signer.new_game_id(), platform, username, body.speed, body.level)
-    raise HTTPException(403, NOT_SIGNED)
+    raise HTTPException(403, t(*NOT_SIGNED))
 
 
 @app.post("/twin/{platform}/{username}/move")
@@ -174,7 +186,7 @@ def _game_for_review(platform: str, username: str, body: ReviewRequest) -> GameK
             return game
     if len(body.moves) <= 1:
         return GameKey(signer.new_game_id(), platform, username, body.speed, "twin")
-    raise HTTPException(403, NOT_SIGNED)
+    raise HTTPException(403, t(*NOT_SIGNED))
 
 
 @app.post("/twin/{platform}/{username}/review")
@@ -240,7 +252,7 @@ def twin_review_try(platform: str, username: str, body: TryRequest):
     """'Try again' on a review moment: is this move good, better than the game move, or still a mistake?"""
     _check_platform(platform)
     if not signer.check_position(body.token, body.fen):
-        raise HTTPException(403, NOT_REVIEWED)
+        raise HTTPException(403, t(*NOT_REVIEWED))
     try:
         result = twin_service.try_move(body.fen, body.move, body.played)
     except BadMove as exc:

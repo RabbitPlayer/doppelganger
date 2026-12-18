@@ -17,6 +17,8 @@ from pathlib import Path
 import chess.pgn
 import httpx
 
+from .lang import t
+
 USER_AGENT = "Doppelganger/0.1 (chess style report; https://github.com/RabbitPlayer/doppelganger)"
 CACHE_DIR = Path(__file__).resolve().parent.parent / "cache"
 CACHE_SECONDS = 60 * 60  # reuse a download for one hour
@@ -72,7 +74,8 @@ def _get(client: httpx.Client, url: str, **kwargs) -> httpx.Response:
             resp = client.get(url, **kwargs)
         except httpx.TransportError as exc:
             if attempt == 3:
-                raise SiteError(f"Could not reach {httpx.URL(url).host}") from exc
+                host = httpx.URL(url).host
+                raise SiteError(t(f"Could not reach {host}", f"Не получилось связаться с {host}.")) from exc
             time.sleep(2)
             continue
         if resp.status_code == 429:
@@ -80,7 +83,8 @@ def _get(client: httpx.Client, url: str, **kwargs) -> httpx.Response:
             time.sleep(60 if "lichess" in url else 10)
             continue
         return resp
-    raise SiteError("The site is rate-limiting us. Please try again in a few minutes.")
+    raise SiteError(t("The site is rate-limiting us. Please try again in a few minutes.",
+                      "Сайт просит нас подождать. Попробуй ещё раз через несколько минут."))
 
 
 def _client() -> httpx.Client:
@@ -106,11 +110,14 @@ def fetch_lichess(username: str) -> list[Game]:
     with _client() as client:
         resp = _get(client, f"https://lichess.org/api/user/{username}")
         if resp.status_code == 404:
-            raise PlayerNotFound(f"No Lichess player called '{username}'.")
+            raise PlayerNotFound(t(f"No Lichess player called '{username}'.",
+                                   f"На Lichess нет игрока «{username}»."))
         if resp.status_code != 200:
-            raise SiteError(f"Lichess answered with an error ({resp.status_code}).")
+            raise SiteError(t(f"Lichess answered with an error ({resp.status_code}).",
+                              f"Lichess ответил ошибкой ({resp.status_code})."))
         if resp.json().get("disabled"):
-            raise PlayerNotFound(f"The Lichess account '{username}' is closed.")
+            raise PlayerNotFound(t(f"The Lichess account '{username}' is closed.",
+                                   f"Аккаунт «{username}» на Lichess закрыт."))
 
         resp = _get(
             client,
@@ -126,7 +133,8 @@ def fetch_lichess(username: str) -> list[Game]:
             headers={"Accept": "application/x-ndjson"},
         )
         if resp.status_code != 200:
-            raise SiteError(f"Lichess answered with an error ({resp.status_code}).")
+            raise SiteError(t(f"Lichess answered with an error ({resp.status_code}).",
+                              f"Lichess ответил ошибкой ({resp.status_code})."))
 
     games = []
     for line in resp.text.splitlines():
@@ -214,9 +222,11 @@ def fetch_chesscom(username: str) -> list[Game]:
     with _client() as client:
         resp = _get(client, f"https://api.chess.com/pub/player/{username.lower()}/games/archives")
         if resp.status_code in (404, 410):
-            raise PlayerNotFound(f"No Chess.com player called '{username}'.")
+            raise PlayerNotFound(t(f"No Chess.com player called '{username}'.",
+                                   f"На Chess.com нет игрока «{username}»."))
         if resp.status_code != 200:
-            raise SiteError(f"Chess.com answered with an error ({resp.status_code}).")
+            raise SiteError(t(f"Chess.com answered with an error ({resp.status_code}).",
+                              f"Chess.com ответил ошибкой ({resp.status_code})."))
         archives = resp.json().get("archives", [])
 
         games: list[Game] = []
@@ -342,7 +352,7 @@ def load_games(platform: str, username: str) -> list[Game]:
     if platform not in ("lichess", "chesscom"):
         raise ValueError("platform must be 'lichess' or 'chesscom'")
     if not USERNAME_RE.match(username):
-        raise PlayerNotFound("That doesn't look like a valid username.")
+        raise PlayerNotFound(t("That doesn't look like a valid username.", "Это не похоже на имя игрока."))
 
     CACHE_DIR.mkdir(exist_ok=True)
     cache_file = CACHE_DIR / f"{platform}-{username.lower()}.json"

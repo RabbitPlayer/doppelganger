@@ -20,6 +20,7 @@ from typing import Protocol
 
 import chess
 
+from ..lang import PIECES, t
 from .explain import explain
 from .judge import Evaluation
 from .maia import MoveModel, bucket_label
@@ -162,23 +163,29 @@ class _Remembering:
 
 
 def _percent(p: float) -> str:
-    return "fewer than 1%" if p < 0.005 else f"{p:.0%}"
+    return t("fewer than 1%", "меньше 1%") if p < 0.005 else t(f"only {p:.0%}", f"только {p:.0%}")
 
 
-def brilliant_sentence(rating: MoveRating, elo: int) -> str:
+def brilliant_sentence(sacrificed: str, maia_prob: float, elo: int) -> str:
     """The review's and the Style Report's words for a brilliant move."""
-    share = _percent(rating.maia_prob or 0)
-    share = share if share.startswith("fewer") else f"only {share}"
-    return (f"You offered your {rating.sacrificed}, and it was the best move. Maia-2 thinks {share} of players "
-            f"rated {bucket_label(elo)} would find it.")
+    share = _percent(maia_prob)
+    return t(
+        f"You offered your {sacrificed}, and it was the best move. Maia-2 thinks {share} of players "
+        f"rated {bucket_label(elo)} would find it.",
+        f"Ты жертвуешь {PIECES[sacrificed].acc}, и это лучший ход. По оценке Maia-2, его нашли бы {share} игроков "
+        f"с рейтингом {bucket_label(elo)}.",
+    )
 
 
 def _highlight(board: chess.Board, ply: int, uci: str, rating: MoveRating, elo: int) -> Highlight:
     if rating.label == "brilliant":
-        text = brilliant_sentence(rating, elo)
+        text = brilliant_sentence(rating.sacrificed, rating.maia_prob or 0, elo)
     else:
-        text = (f"The only good move: every other move would have cost you at least {GREAT_GAP:.0f} points of "
-                f"winning chances.")
+        text = t(
+            f"The only good move: every other move would have cost you at least {GREAT_GAP:.0f} points of winning chances.",
+            f"Единственный хороший ход: любой другой снизил бы твои шансы на победу минимум на {GREAT_GAP:.0f} "
+            f"процентных пунктов.",
+        )
     san = board.san(chess.Move.from_uci(uci))
     return Highlight(ply, ply // 2 + 1, board.fen(), uci, san, rating.label, rating.symbol, rating.win_before,
                      rating.win_after, text)
@@ -246,7 +253,7 @@ def review_game(
 def _legal(board: chess.Board, uci: str) -> chess.Move:
     move = chess.Move.from_uci(uci)  # ValueError if it isn't a move at all
     if move not in board.legal_moves:
-        raise ValueError(f"{uci} isn't legal in this position.")
+        raise ValueError(t(f"{uci} isn't legal in this position.", f"Ход {uci} здесь невозможен."))
     return move
 
 
@@ -255,7 +262,7 @@ def try_move(fen: str, move: str, played: str, judge: PositionJudge) -> TryResul
     Raises ValueError for a bad position or an illegal move."""
     board = chess.Board(fen)
     if not board.is_valid():
-        raise ValueError("That isn't a valid position.")
+        raise ValueError(t("That isn't a valid position.", "Такой позиции не бывает."))
     tried, game_move = _legal(board, move), _legal(board, played)
     best = _score(board, judge)
     if best is None:
@@ -272,14 +279,19 @@ def try_move(fen: str, move: str, played: str, judge: PositionJudge) -> TryResul
         return None
     san = board.san(tried)
     if tried == game_move:
-        verdict, message = "same", "That's the move you played in the game. Try something else."
+        verdict, message = "same", t("That's the move you played in the game. Try something else.",
+                                     "Это ход из партии. Попробуй другой.")
     elif win_best - win_tried < MIN_DROP:
-        verdict, message = "good", f"Good move! Your winning chances stay at {round(win_tried)}%."
+        verdict, message = "good", t(f"Good move! Your winning chances stay at {round(win_tried)}%.",
+                                     f"Хороший ход! Твои шансы на победу остаются {round(win_tried)}%.")
     elif win_tried >= win_played + MIN_GAIN:
-        verdict, message = "better", (
+        verdict, message = "better", t(
             f"Better than {board.san(game_move)}: your winning chances are {round(win_tried)}% instead of "
-            f"{round(win_played)}%. There's something even stronger."
+            f"{round(win_played)}%. There's something even stronger.",
+            f"Лучше, чем {board.san(game_move)}: твои шансы на победу {round(win_tried)}% вместо "
+            f"{round(win_played)}%. Но есть ход ещё сильнее.",
         )
     else:
-        verdict, message = "mistake", f"Still a mistake: your winning chances would drop to {round(win_tried)}%."
+        verdict, message = "mistake", t(f"Still a mistake: your winning chances would drop to {round(win_tried)}%.",
+                                        f"Это тоже ошибка: твои шансы на победу упали бы до {round(win_tried)}%.")
     return TryResult(san, verdict, round(win_best, 1), round(win_tried, 1), message)

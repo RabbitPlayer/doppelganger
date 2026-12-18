@@ -40,6 +40,7 @@ import chess
 from ..importers import Game
 from ..report import current_ratings
 from .book import OpeningBook, build_book
+from ..lang import count, t
 from .maia import MoveModel, bucket_label, maia_bucket
 
 LEVELS = {"twin": 0, "plus100": 100, "plus200": 200}
@@ -51,6 +52,7 @@ DEFAULT_RATING = 1500  # only when a player has no rating at all
 # candidates) a level accepts. Lichess calls a drop of 10+ points a mistake and 15+ a blunder.
 GUARD = {"plus100": 15.0, "plus200": 10.0}
 GUARD_KIND = {"plus100": "blunders", "plus200": "mistakes or blunders"}
+GUARD_KIND_RU = {"plus100": "зевки", "plus200": "ошибки и зевки"}
 GUARD_CANDIDATES = 5
 JUDGE_DEPTH = 10  # a quick look: about 0.1 s
 
@@ -95,7 +97,7 @@ class Choice:
     uci: str
     san: str
     source: str  # "book" (from your games) or "maia"
-    detail: str  # plain-English reason, shown on the website
+    detail: str  # the reason in plain words, shown on the website
     times_played: int | None = None  # book: how often you played this move here
     times_total: int | None = None  # book: how often you were in this position
     probability: float | None = None  # maia: chance Maia gave this move
@@ -263,7 +265,7 @@ def choose_move(
     if level not in LEVELS:
         raise ValueError(f"Unknown level '{level}'")
     if board.is_game_over():
-        raise GameOver("The game is already over.")
+        raise GameOver(t("The game is already over.", "Партия уже закончена."))
 
     counts = twin.book.moves(board)
     if counts:
@@ -275,7 +277,10 @@ def choose_move(
             uci=uci,
             san=board.san(chess.Move.from_uci(uci)),
             source="book",
-            detail=f"You played this {times} in this position (out of {total}).",
+            detail=t(
+                f"You played this {times} in this position (out of {total}).",
+                f"Ход из твоих партий: в этой позиции он встречался {count(played, 'раз', 'раза', 'раз')} из {total}.",
+            ),
             times_played=played,
             times_total=total,
         )
@@ -290,10 +295,13 @@ def choose_move(
             uci=weaker,
             san=board.san(chess.Move.from_uci(weaker)),
             source="maia",
-            detail=(
+            detail=t(
                 f"Players rated around {elo} make more mistakes than Maia-2's group for all players under 1100, so "
                 f"now and then the twin plays one of Maia-2's weaker ideas on purpose. This was one: Maia-2 thinks "
-                f"{p:.0%} of players rated under 1100 would play it."
+                f"{p:.0%} of players rated under 1100 would play it.",
+                f"Игроки с рейтингом около {elo} ошибаются чаще, чем вся группа Maia-2 с рейтингом ниже 1100, поэтому "
+                f"иногда двойник нарочно выбирает ход послабее. Это как раз такой ход: по оценке Maia-2, так сыграли бы "
+                f"{p:.0%} игроков с рейтингом ниже 1100.",
             ),
             probability=p,
             on_purpose=True,
@@ -310,9 +318,11 @@ def choose_move(
         else:  # only unlikely moves passed: play the likeliest of them
             uci = max(kept, key=kept.get)
     p = probs[uci]
-    detail = f"Maia-2 thinks {p:.0%} of players rated {bucket_label(elo)} would play this."
+    detail = t(f"Maia-2 thinks {p:.0%} of players rated {bucket_label(elo)} would play this.",
+               f"По оценке Maia-2, так сыграли бы {p:.0%} игроков с рейтингом {bucket_label(elo)}.")
     if skipped:
-        detail += f" Safety check: skipped {skipped} of Maia-2's top {total} moves ({GUARD_KIND[level]})."
+        detail += t(f" Safety check: skipped {skipped} of Maia-2's top {total} moves ({GUARD_KIND[level]}).",
+                    f" Проверка ходов: отброшено {skipped} из {total} главных идей Maia-2 ({GUARD_KIND_RU[level]}).")
     return Choice(
         uci=uci,
         san=board.san(chess.Move.from_uci(uci)),

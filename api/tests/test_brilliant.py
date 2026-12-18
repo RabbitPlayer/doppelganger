@@ -3,7 +3,7 @@
 import pytest
 
 from app.twin import brilliant as brilliant_module
-from app.twin.brilliant import RECENT_GAMES, find_brilliant
+from app.twin.brilliant import RECENT_GAMES, find_brilliant, with_sentences
 from app.twin.service import TwinService
 
 from .fixtures import FakeMaia, ScriptedJudge, fen_after, game
@@ -28,7 +28,7 @@ def test_finds_your_brilliant_moves_in_your_newest_games():
     move = found["moves"][0]
     assert (move["move_number"], move["san"], move["sacrificed"], move["speed"]) == (3, "Qxf7+", "queen", "blitz")
     assert move["url"] == "https://example.org/game" and move["played_at"] == 100
-    assert "3%" in move["explanation"]
+    assert "3%" in with_sentences(found)["moves"][0]["explanation"]
 
 
 def test_only_your_moves_and_only_surprising_ones():

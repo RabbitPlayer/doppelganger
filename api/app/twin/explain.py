@@ -1,4 +1,4 @@
-"""One plain-English sentence about a mistake, for the after-game review.
+"""One plain sentence (English or Russian) about a mistake, for the after-game review.
 
 Fixed chess rules, no AI: we look at the position, your move, and Stockfish's lines (what the twin would
 reply, and what the best play was) and pick the first rule that fits, e.g. "This put your rook on h7 where
@@ -11,6 +11,7 @@ from collections.abc import Sequence
 
 import chess
 
+from ..lang import PIECES, count, t
 from .judge import MATE_SCORE
 from .player import win_pct
 
@@ -62,7 +63,7 @@ def _name(piece_type: chess.PieceType) -> str:
 
 
 def _moves(n: int) -> str:
-    return "1 move" if n == 1 else f"{n} moves"
+    return t("1 move" if n == 1 else f"{n} moves", count(n, "ход", "хода", "ходов"))
 
 
 def _hanging(before: chess.Board, played: chess.Move, reply_line: Sequence[str], lost: int) -> tuple[str, str] | None:
@@ -98,11 +99,18 @@ def _hanging(before: chess.Board, played: chess.Move, reply_line: Sequence[str],
                 cheaper = PIECE_VALUES[capturer.piece_type] < PIECE_VALUES[victim.piece_type]
                 if undefended or cheaper:
                     piece, attacker, square = _name(victim.piece_type), _name(capturer.piece_type), chess.square_name(sq)
+                    yours, theirs = PIECES[piece], PIECES[attacker]
                     if sq == played.to_square:
                         how = "can take it for free" if undefended else "can win it"
-                        return "hanging_moved", f"This put your {piece} on {square} where your twin's {attacker} {how}."
-                    return "hanging", (
-                        f"This leaves your {piece} on {square} attacked by your twin's {attacker}, so your twin wins it."
+                        how_ru = f"может забрать {yours.it} бесплатно" if undefended else f"может {yours.it} выиграть"
+                        return "hanging_moved", t(
+                            f"This put your {piece} on {square} where your twin's {attacker} {how}.",
+                            f"После этого хода {yours.your} {yours.nom} на {square} под боем: {theirs.nom} двойника {how_ru}.",
+                        )
+                    return "hanging", t(
+                        f"This leaves your {piece} on {square} attacked by your twin's {attacker}, so your twin wins it.",
+                        f"Этот ход оставляет {yours.your_acc} {yours.acc} на {square} под боем: "
+                        f"{theirs.nom} двойника {yours.it} забирает.",
                     )
         b.push(move)
     return None
@@ -133,10 +141,13 @@ def _fork(before: chess.Board, played: chess.Move, reply_line: Sequence[str], lo
             targets.append(piece.piece_type)
     if len(targets) < 2:
         return None
-    targets.sort(key=lambda t: (t != chess.KING, -PIECE_VALUES[t]))
+    targets.sort(key=lambda target: (target != chess.KING, -PIECE_VALUES[target]))
     first_name, second_name = _name(targets[0]), _name(targets[1])
     what = f"both your {first_name}s" if first_name == second_name else f"your {first_name} and your {second_name}"
-    return "fork", f"This allows {san}, which attacks {what} at once (a fork)."
+    one, two = PIECES[first_name], PIECES[second_name]
+    what_ru = one.both if one is two else f"{one.your_acc} {one.acc} и {two.acc}"
+    return "fork", t(f"This allows {san}, which attacks {what} at once (a fork).",
+                     f"Теперь у двойника есть {san} с вилкой: нападение сразу на {what_ru}.")
 
 
 def explain(
@@ -158,7 +169,9 @@ def explain(
     n = mate_in(cp_after)
     if n is not None and cp_after < 0:
         when = "next move" if n == 1 else f"in {_moves(n)}"
-        return "allows_mate", f"This lets your twin checkmate you {when}."
+        when_ru = "следующим ходом" if n == 1 else f"в {_moves(n)}"
+        return "allows_mate", t(f"This lets your twin checkmate you {when}.",
+                                f"Теперь двойник может поставить тебе мат {when_ru}.")
 
     # Net material for you along your move and the twin's reply line: a capture by your own move counts too,
     # so an even trade or a recapture isn't called a lost piece or a missed win.
@@ -170,7 +183,8 @@ def explain(
 
     n = mate_in(cp_before)
     if n is not None and cp_before > 0:
-        return "missed_mate", f"You had checkmate here in {_moves(n)}. Try to find it."
+        return "missed_mate", t(f"You had checkmate here in {_moves(n)}. Try to find it.",
+                                f"Здесь был мат в {_moves(n)}. Попробуй его найти.")
 
     after = board.copy(stack=False)
     after.push(move)
@@ -179,21 +193,27 @@ def explain(
         gain, piece = line_gain(board, [better, *better_line], LINE_PLIES + 1)
         if piece is not None and gain >= MIN_MATERIAL and gain - net >= MIN_MATERIAL:
             san = board.san(chess.Move.from_uci(better))
-            return "missed_win", f"Twin +200's {san} wins your twin's {_name(piece)}."
+            return "missed_win", t(f"Twin +200's {san} wins your twin's {_name(piece)}.",
+                                   f"Двойник +200 играет {san} и выигрывает {PIECES[_name(piece)].acc}.")
     gain, piece = line_gain(board, best_line, LINE_PLIES + 1)
     if piece is not None and gain >= MIN_MATERIAL and gain - net >= MIN_MATERIAL:
-        return "missed_win", f"There was a way to win your twin's {_name(piece)} here. Try to find it."
+        return "missed_win", t(f"There was a way to win your twin's {_name(piece)} here. Try to find it.",
+                               f"Здесь можно было выиграть {PIECES[_name(piece)].acc} двойника. Попробуй найти как.")
 
     if lost >= MIN_MATERIAL and taken is not None:
-        return "loses_material", f"This loses your {_name(taken)} within a few moves."
+        return "loses_material", t(f"This loses your {_name(taken)} within a few moves.",
+                                   f"Из-за этого хода ты скоро теряешь {PIECES[_name(taken)].acc}.")
 
     w0, w1 = round(win_pct(cp_before)), round(win_pct(cp_after))
     if w0 >= 70:
         if w1 < 70:
-            return "worse", f"This threw away most of your advantage ({w0}% → {w1}%)."
-        return "worse", f"This gave away some of your advantage ({w0}% → {w1}%)."
+            return "worse", t(f"This threw away most of your advantage ({w0}% → {w1}%).",
+                              f"Этот ход отдаёт почти всё твоё преимущество ({w0}% → {w1}%).")
+        return "worse", t(f"This gave away some of your advantage ({w0}% → {w1}%).",
+                          f"Этот ход отдаёт часть твоего преимущества ({w0}% → {w1}%).")
     if w0 >= 40:
         if w1 >= 40:
-            return "worse", f"This made the game harder for you ({w0}% → {w1}%)."
-        return "worse", "This turned an even game into a hard one."
-    return "worse", "This made a difficult position worse."
+            return "worse", t(f"This made the game harder for you ({w0}% → {w1}%).",
+                              f"После этого хода играть стало труднее ({w0}% → {w1}%).")
+        return "worse", t("This turned an even game into a hard one.", "После этого хода равная игра стала трудной.")
+    return "worse", t("This made a difficult position worse.", "После этого хода трудная позиция стала ещё хуже.")

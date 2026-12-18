@@ -55,8 +55,6 @@ def test_each_position_is_scored_once():
 
 
 def test_a_very_rare_brilliant_move_reads_well():
-    from app.twin.move_ratings import MoveRating
     from app.twin.review import brilliant_sentence
 
-    rare = MoveRating("brilliant", "!!", 0.0, 60.0, 61.0, sacrificed="rook", maia_prob=0.001)
-    assert "Maia-2 thinks fewer than 1% of players rated" in brilliant_sentence(rare, 1500)
+    assert "Maia-2 thinks fewer than 1% of players rated" in brilliant_sentence("rook", 0.001, 1500)
