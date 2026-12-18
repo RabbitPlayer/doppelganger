@@ -173,7 +173,7 @@ Docker Spaces need PRO, $9/month; if so, pay for PRO rather than Fly.io / Railwa
   fresh **public** https://github.com/RabbitPlayer/doppelganger got the clean history (checked logged out: old commit
   codes 422, PLAN.md 404). Vercel must be reconnected to the new repo (Settings > Git), or pushes won't redeploy.
 
-### Session 7 (2026-12-17 to 18): feedback from 3 users, in progress (items 1, 2, 3, 5 and fonts live; 4 in progress)
+### Session 7 (2026-12-17 to 18): feedback from 3 users, done (all 5 items, fonts and sounds live)
 
 Founder's list (order 1, 2, 3, 5, 4; plan approved): 1 twin shuffles pieces back and forth, 2 twin too strong for
 low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU / EN).
@@ -232,7 +232,7 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   `BEGINNER_*` more (founder, 2026-12-18).
 - `deploy_space.py` fix: after the history rewrite the local repo shares no commit with the Space, and HF's server hung
   up on git's long "have" list; it now fetches with `fetch.negotiationAlgorithm=noop`.
-- Item 4, Russian (built 2026-12-18 on the branch `russian`, **not live**: waiting for the founder's text check):
+- Item 4, Russian (**live** since 2026-12-18, Space and website commit `7e3bac3`; the founder checked the text: no corrections):
   - Every text stands next to its translation in the code: `t("English", "Русский")`, on the backend (`api/app/lang.py`,
     language set per request from `?lang=ru`) and the website (`web/src/lib/i18n.ts`; `useT()` in client components,
     `getT()` from `lib/serverLang.ts` in server ones). **Every new text needs both.** English is the default everywhere.
@@ -244,8 +244,8 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   - Checks: 229 pytest tests; `ui_check.py` in both languages; all Russian pages fit on desktop and 390 px phone with no
     English left; English reports for 34 saved accounts unchanged except that first sentence.
   - The founder's check list (private page with all 502 texts and screenshots): claude.ai artifact "Doppelganger in Russian".
-- Sounds (founder's request, built 2026-12-18 on the branch `sounds`, which sits on top of `russian`; **not live**: the founder
-  listens first): `web/src/lib/sounds.ts` makes all of them in code (Web Audio; no files, nothing from other sites): move, capture,
+- Sounds (founder's request, **live** since 2026-12-18, commit `7e3bac3`; the founder listened, asked for softer ones and
+  approved those: sine tones only, gentle starts, keep them that way): `web/src/lib/sounds.ts` makes all of them in code (Web Audio; no files, nothing from other sites): move, capture,
   check, great, brilliant (0.7 s, with the sparks), win. Every move taps; the chimes are only for *your* great / brilliant
   moves: live when move ratings are on, and when their card comes into view (review, report). A blunder only has the ordinary tap
   of its move; draws and losses have no end sound. `SoundButton.tsx` (🔊 / 🔇, under the board and at the report's brilliant
@@ -255,9 +255,8 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
 
 ### Next steps (in order)
 
-0. **Finish session 7**: Russian is built on the branch `russian`. The founder checks the text -> put in the corrections ->
-   merge to main -> `deploy_space.py` first, then push (a push to main puts the website live) -> check the live site in
-   EN and RU, desktop and phone. Then the same for `sounds`, once the founder has listened (or both together).
+0. Session 7 is **done**: all 5 items, the fonts and the sounds are live. Live checks 2026-12-18: full games in RU and EN on
+   desktop and phone (review, Try again, Play on, a sound for every move), home and both report pages in both languages.
    - Small bug found 2026-12-18, not fixed: the move-match cache file name (`quality_file` in `app/twin/evaluate.py`)
      is built from the username before any check, and `GET /twin/{site}/{user}/quality` doesn't check `USERNAME_RE`
      (the brilliant-move endpoint does). Fix test-first like `test_brilliant_moves_endpoint`.
