@@ -3,7 +3,7 @@
 
 export type SoundName = "move" | "capture" | "check" | "great" | "brilliant" | "win";
 
-const VOLUME = 0.3; // of full volume: quiet next to music or a video
+const VOLUME = 0.26; // of full volume: quiet next to music or a video
 const LATE_MS = 800; // a sound that couldn't start by then is dropped (the first one on a page can need 0.4 s)
 const CHIME_GAP_MS = 1000; // two cards coming into view together chime once
 
@@ -90,7 +90,7 @@ async function start(name: SoundName, delay: number) {
 
 // ---- The sounds ----
 
-type Tone = { at?: number; from: number; to?: number; length: number; volume: number; type?: OscillatorType; attack?: number };
+type Tone = { at?: number; from: number; to?: number; length: number; volume: number; attack?: number };
 type Knock = { at?: number; pitch: number; length: number; volume: number };
 
 /** Build one sound, starting at `time`. Also used to draw it into a file or measure it (any kind of audio context). */
@@ -107,17 +107,17 @@ export function makeSound(ctx: BaseAudioContext, name: SoundName, time: number):
     gain.connect(out);
     return gain;
   }
-  function tone({ at = 0, from, to = from, length, volume, type = "sine", attack = 0.004 }: Tone) {
+  function tone({ at = 0, from, to = from, length, volume, attack = 0.015 }: Tone) {
     const begin = time + at;
     const osc = ctx.createOscillator();
-    osc.type = type;
+    osc.type = "sine"; // the roundest tone there is
     osc.frequency.setValueAtTime(from, begin);
     if (to !== from) osc.frequency.exponentialRampToValueAtTime(to, begin + length);
     osc.connect(fade(volume, begin, attack, length));
     osc.start(begin);
     osc.stop(begin + length);
   }
-  // A short burst of noise around one pitch: wood on wood.
+  // A short, muffled burst of noise (nothing much above `pitch`): a felt-bottomed piece on wood.
   function knock({ at = 0, pitch, length, volume }: Knock) {
     const begin = time + at;
     const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
@@ -126,54 +126,53 @@ export function makeSound(ctx: BaseAudioContext, name: SoundName, time: number):
     const noise = ctx.createBufferSource();
     noise.buffer = buffer;
     const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
+    filter.type = "lowpass";
     filter.frequency.value = pitch;
-    filter.Q.value = 1.2;
+    filter.Q.value = 0.5;
     noise.connect(filter);
-    filter.connect(fade(volume, begin, 0.001, length));
+    filter.connect(fade(volume, begin, 0.006, length));
     noise.start(begin);
   }
-  // A small bell: the note, and a higher, shorter one that isn't quite in tune with it (that makes it ring).
+  // A small round bell: the note, and a faint octave above it that fades first.
   function bell(at: number, pitch: number, length: number, volume: number) {
     tone({ at, from: pitch, length, volume });
-    tone({ at, from: pitch * 2.76, length: length * 0.45, volume: volume * 0.25, attack: 0.002 });
+    tone({ at, from: pitch * 2, length: length * 0.5, volume: volume * 0.12 });
   }
 
   switch (name) {
     case "move":
-      knock({ pitch: 1700, length: 0.035, volume: 0.7 });
-      tone({ from: 330, to: 190, length: 0.07, volume: 0.45 });
+      knock({ pitch: 1000, length: 0.045, volume: 0.45 });
+      tone({ from: 330, to: 200, length: 0.075, volume: 0.32, attack: 0.008 });
       break;
-    case "capture": // two pieces meet: a harder knock and its echo
-      knock({ pitch: 1200, length: 0.05, volume: 1 });
-      tone({ from: 260, to: 120, length: 0.11, volume: 0.6 });
-      knock({ at: 0.055, pitch: 2100, length: 0.035, volume: 0.5 });
+    case "capture": // two pieces meet: a fuller knock and its echo
+      knock({ pitch: 850, length: 0.06, volume: 0.6 });
+      tone({ from: 260, to: 130, length: 0.115, volume: 0.45, attack: 0.008 });
+      knock({ at: 0.05, pitch: 1200, length: 0.045, volume: 0.32 });
       break;
     case "check": // the tap, and two quick notes going up
-      knock({ pitch: 1700, length: 0.035, volume: 0.6 });
-      tone({ at: 0.03, from: 587.3, length: 0.13, volume: 0.3, type: "triangle" });
-      tone({ at: 0.11, from: 784, length: 0.2, volume: 0.3, type: "triangle" });
+      knock({ pitch: 1000, length: 0.045, volume: 0.4 });
+      tone({ at: 0.03, from: 587.3, length: 0.14, volume: 0.2 });
+      tone({ at: 0.11, from: 784, length: 0.2, volume: 0.2, attack: 0.02 });
       break;
     case "great": // two soft bells
-      tone({ from: 784, length: 0.45, volume: 0.28, attack: 0.012 });
-      tone({ at: 0.1, from: 1174.7, length: 0.55, volume: 0.24, attack: 0.012 });
+      tone({ from: 784, length: 0.45, volume: 0.22, attack: 0.03 });
+      tone({ at: 0.1, from: 1174.7, length: 0.56, volume: 0.17, attack: 0.03 });
       break;
-    case "brilliant": // four bright bells running up, then glitter, like the sparks flying out
-      bell(0, 1318.5, 0.4, 0.3);
-      bell(0.06, 1661.2, 0.4, 0.28);
-      bell(0.12, 1975.5, 0.45, 0.28);
-      bell(0.18, 2637, 0.72, 0.32);
-      tone({ at: 0.3, from: 3951, length: 0.16, volume: 0.09 });
-      tone({ at: 0.39, from: 5274, length: 0.16, volume: 0.07 });
-      tone({ at: 0.48, from: 4699, length: 0.16, volume: 0.06 });
-      tone({ at: 0.58, from: 6272, length: 0.2, volume: 0.04 });
+    case "brilliant": // four bells running up, then glitter, like the sparks flying out
+      bell(0, 1046.5, 0.42, 0.26);
+      bell(0.06, 1318.5, 0.42, 0.24);
+      bell(0.12, 1568, 0.48, 0.24);
+      bell(0.18, 2093, 0.76, 0.24);
+      tone({ at: 0.3, from: 3136, length: 0.18, volume: 0.04, attack: 0.02 });
+      tone({ at: 0.39, from: 4186, length: 0.18, volume: 0.03, attack: 0.02 });
+      tone({ at: 0.48, from: 3951, length: 0.18, volume: 0.025, attack: 0.02 });
       break;
     case "win": // a small fanfare: three steps up and a held chord
-      tone({ from: 523.3, length: 0.16, volume: 0.3, type: "triangle" });
-      tone({ at: 0.11, from: 659.3, length: 0.16, volume: 0.3, type: "triangle" });
-      tone({ at: 0.22, from: 784, length: 0.6, volume: 0.22, type: "triangle", attack: 0.01 });
-      tone({ at: 0.33, from: 1046.5, length: 0.62, volume: 0.28, type: "triangle", attack: 0.01 });
-      tone({ at: 0.33, from: 659.3, length: 0.55, volume: 0.16, type: "triangle", attack: 0.01 });
+      tone({ from: 523.3, length: 0.18, volume: 0.24, attack: 0.02 });
+      tone({ at: 0.11, from: 659.3, length: 0.18, volume: 0.22, attack: 0.02 });
+      tone({ at: 0.22, from: 784, length: 0.6, volume: 0.18, attack: 0.025 });
+      tone({ at: 0.33, from: 1046.5, length: 0.63, volume: 0.18, attack: 0.03 });
+      tone({ at: 0.33, from: 659.3, length: 0.56, volume: 0.13, attack: 0.03 });
       break;
   }
 }

@@ -246,7 +246,7 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   - The founder's check list (private page with all 502 texts and screenshots): claude.ai artifact "Doppelganger in Russian".
 - Sounds (founder's request, built 2026-12-18 on the branch `sounds`, which sits on top of `russian`; **not live**: the founder
   listens first): `web/src/lib/sounds.ts` makes all of them in code (Web Audio; no files, nothing from other sites): move, capture,
-  check, great, brilliant (0.74 s, with the sparks), win. Every move taps; the chimes are only for *your* great / brilliant
+  check, great, brilliant (0.7 s, with the sparks), win. Every move taps; the chimes are only for *your* great / brilliant
   moves: live when move ratings are on, and when their card comes into view (review, report). A blunder only has the ordinary tap
   of its move; draws and losses have no end sound. `SoundButton.tsx` (🔊 / 🔇, under the board and at the report's brilliant
   moves) is remembered in the browser (`localStorage` key `sounds`), on by default, quiet (`VOLUME`). Browsers allow no sound
