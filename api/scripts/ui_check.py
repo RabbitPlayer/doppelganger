@@ -323,6 +323,11 @@ def main() -> None:
         # The page streams in: wait until the button is on screen, not just in the page's hidden part.
         b.wait_for("[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Start game'"
                    " && b.offsetParent !== null)")
+        # A button on screen does nothing until the page's code has loaded and React has taken it over.
+        seen = time.time()
+        b.wait_for("(() => { const s = [...document.querySelectorAll('[role=switch]')].find(e => e.offsetParent !== null);"
+                   " return !!s && Object.keys(s).some(k => k.startsWith('__reactProps')); })()", 30)
+        print(f"buttons work {time.time() - seen:.1f} s after they appear")
         width = b.js("[document.documentElement.scrollWidth, window.innerWidth]")
         print(f"page width {width[0]} for a {width[1]} px screen", "(fits)" if width[0] <= width[1] else "(TOO WIDE)")
         b.screenshot(args.out / f"play-{name}-setup.png")
