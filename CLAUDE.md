@@ -232,12 +232,24 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   `BEGINNER_*` more (founder, 2026-12-18).
 - `deploy_space.py` fix: after the history rewrite the local repo shares no commit with the Space, and HF's server hung
   up on git's long "have" list; it now fetches with `fetch.negotiationAlgorithm=noop`.
+- Item 4, Russian (built 2026-12-18 on the branch `russian`, **not live**: waiting for the founder's text check):
+  - Every text stands next to its translation in the code: `t("English", "Русский")`, on the backend (`api/app/lang.py`,
+    language set per request from `?lang=ru`) and the website (`web/src/lib/i18n.ts`; `useT()` in client components,
+    `getT()` from `lib/serverLang.ts` in server ones). **Every new text needs both.** English is the default everywhere.
+    Opening names: `api/app/openings_ru.py`. Counted words go through `count()` / `plural()` (1 ход, 2 хода, 5 ходов).
+  - Pages live in `web/src/app/[lang]/`; addresses didn't change: `web/src/proxy.ts` picks the language (cookie `lang` from the
+    EN / RU switch, else the browser's language, else English; link-preview bots follow the link's `?lang=`).
+  - Changing language in the middle of a game asks first, because the game on the board is lost.
+  - Also fixed in English: the report's first sentence named replies wrongly (1.d4 c5 was "the Sicilian").
+  - Checks: 229 pytest tests; `ui_check.py` in both languages; all Russian pages fit on desktop and 390 px phone with no
+    English left; English reports for 34 saved accounts unchanged except that first sentence.
+  - The founder's check list (private page with all 502 texts and screenshots): claude.ai artifact "Doppelganger in Russian".
 
 ### Next steps (in order)
 
-0. **Finish session 7**: item 4, Russian (RU / EN switch, default = browser language; report, game, review, card, badges, backend
-   sentences; no i18n package, plain word lists; move notation stays Nf3; «ты»). Built on the branch `russian`, **not** merged
-   until the founder (native speaker) has checked the text. A push to main puts the website live.
+0. **Finish session 7**: Russian is built on the branch `russian`. The founder checks the text -> put in the corrections ->
+   merge to main -> `deploy_space.py` first, then push (a push to main puts the website live) -> check the live site in
+   EN and RU, desktop and phone.
    - Small bug found 2026-12-18, not fixed: the move-match cache file name (`quality_file` in `app/twin/evaluate.py`)
      is built from the username before any check, and `GET /twin/{site}/{user}/quality` doesn't check `USERNAME_RE`
      (the brilliant-move endpoint does). Fix test-first like `test_brilliant_moves_endpoint`.
@@ -325,7 +337,7 @@ Level strength (bot vs bot): `api\.venv\Scripts\python scripts/level_match.py ch
 +100 / +200 with and without the safety check (needs Stockfish, ~4 min).
 Browser check: `api\.venv\Scripts\python scripts/ui_check.py chesscom Gamersweez --phone --out <folder>`
 (backend + website running; `--black` to play Black, `--smart` for a test player that reaches promotions,
-`--resign-after N` to resign early; every run also checks the after-game review, Try again and Play on).
+`--resign-after N` to resign early; `--lang ru` plays in Russian and fails if English words are left; every run also checks the after-game review, Try again and Play on).
 Review check: `api\.venv\Scripts\python scripts/review_check.py chesscom Gamersweez` (backend running; the friend's
 game must give 48.Rh7 as a moment). The review only accepts stamped games, so start the backend *and* the script
 with the same `GAME_SECRET` (PowerShell: `$env:GAME_SECRET = "local-check"` in both windows).
@@ -427,3 +439,5 @@ with the same `GAME_SECRET` (PowerShell: `$env:GAME_SECRET = "local-check"` in b
   headings use our own `heading-lg/xl/2xl/3xl` classes (`globals.css`), smaller than Tailwind's sizes, and names are sized
   from measured letter widths (`web/src/lib/displayWidth.ts`, used by `Mirror` and the card) so they stay on one line.
   Digits line up only where needed (`tabular-nums`). The Russian version says «ты».
+- 2026-12-18: Russian: no i18n package, both languages side by side in the code; «ты»; no past-tense verbs about the player
+  (the site doesn't know their gender): "Твой ход: Nf3", not "ты сыграл"; move notation stays Nf3.
