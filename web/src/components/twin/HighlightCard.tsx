@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { Highlight } from "@/lib/review";
 
+import { useT } from "../Language";
 import { PlayBoard } from "./PlayBoard";
 
 const SPARKS = Array.from({ length: 12 }, (_, i) => i); // a little burst around the "!!" badge
@@ -18,6 +19,7 @@ type Props = {
 
 /** One of your best moves in the review: Brilliant !! (with a short celebration) or Great !. */
 export function HighlightCard({ highlight, index, you, idPrefix = "highlight", children }: Props) {
+  const t = useT();
   const brilliant = highlight.label === "brilliant";
   // Celebrate when the card comes into view (the review often appears below the screen).
   const badge = useRef<HTMLSpanElement>(null);
@@ -53,7 +55,7 @@ export function HighlightCard({ highlight, index, you, idPrefix = "highlight", c
           )}
         </span>
         <span>
-          {brilliant ? "Brilliant" : "Great"}: {highlight.move_number}
+          {brilliant ? t("Brilliant", "Блестящий ход") : t("Great", "Отличный ход")}: {highlight.move_number}
           {you === "w" ? ". " : "… "}
           {highlight.san}
         </span>
@@ -73,7 +75,7 @@ export function HighlightCard({ highlight, index, you, idPrefix = "highlight", c
         <div className="min-w-0 space-y-2 text-sm">
           <p className="text-base leading-snug font-medium">{highlight.explanation}</p>
           <p>
-            Your winning chances after it: <strong className="tabular-nums">{Math.round(highlight.win_after)}%</strong>
+            {t("Your winning chances after it:", "Твои шансы на победу после него:")} <strong className="tabular-nums">{Math.round(highlight.win_after)}%</strong>
           </p>
           {children}
         </div>

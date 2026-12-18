@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 import { displayEms } from "./displayWidth";
+import { gamesRu, type Lang, plural, translator } from "./i18n";
+import { speedName } from "./labels";
 import { PLATFORM_NAMES, type Report } from "./report";
 
 export const CARD_SIZE = { width: 1200, height: 630 };
@@ -60,10 +62,12 @@ function nameSize(name: string) {
 
 export async function renderCard(
   report: Report,
+  lang: Lang,
   speed?: string | null,
   extraHeaders: Record<string, string> = {},
   brilliant: number | null = null, // brilliant moves in the newest games, once they've been looked for
 ) {
+  const t = translator(lang);
   const name = report.player.username;
   const site = PLATFORM_NAMES[report.player.platform];
   const rating = cardRating(report, speed);
@@ -75,7 +79,7 @@ export async function renderCard(
       <div style={{ display: "flex", width: "100%", height: "100%", background: PAPER, fontFamily: "Onest" }}>
         {/* Left: who you are */}
         <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: "56px 48px 52px 64px" }}>
-          <div style={{ fontSize: 26, fontWeight: 600, color: MUTED }}>Doppelganger Style Report</div>
+          <div style={{ fontSize: 26, fontWeight: 600, color: MUTED }}>{t("Doppelganger Style Report", "Doppelganger: отчёт о стиле")}</div>
 
           <div style={{ display: "flex", flexDirection: "column", marginTop: 28 }}>
             <div
@@ -103,7 +107,9 @@ export async function renderCard(
           </div>
 
           <div style={{ display: "flex", fontSize: 34, fontWeight: 600, color: INK, marginTop: 8 }}>
-            {rating ? `${rating.speed} ${rating.rating} on ${site}` : `Plays on ${site}`}
+            {rating
+              ? t(`${rating.speed} ${rating.rating} on ${site}`, `${speedName(rating.speed, t)} ${rating.rating} на ${site}`)
+              : t(`Plays on ${site}`, `Играет на ${site}`)}
           </div>
           <div style={{ display: "flex", fontFamily: "Unbounded", fontWeight: 600, fontSize: 36, color: INK, marginTop: 20, lineHeight: 1.2, letterSpacing: -1 }}>
             {report.style.label}
@@ -123,7 +129,10 @@ export async function renderCard(
               >
                 !!
               </span>
-              {`${brilliant} brilliant ${brilliant === 1 ? "move" : "moves"} in my last 20 games`}
+              {t(
+                `${brilliant} brilliant ${brilliant === 1 ? "move" : "moves"} in my last 20 games`,
+                `${brilliant} ${plural(brilliant, "блестящий ход", "блестящих хода", "блестящих ходов")} за последние 20 партий`,
+              )}
             </div>
           )}
           <div style={{ display: "flex", flexDirection: "column", marginTop: "auto" }}>
@@ -131,11 +140,14 @@ export async function renderCard(
               <span style={{ fontFamily: "Unbounded", fontWeight: 600, fontSize: 36, color: INK, marginRight: 14 }}>
                 {`${report.results.overall.score_pct}%`}
               </span>
-              {`score in ${report.sample.games} games`}
+              {t(`score in ${report.sample.games} games`, `результат за ${gamesRu(report.sample.games).replace("партия", "партию")}`)}
             </div>
             <ResultBar report={report} />
             <div style={{ display: "flex", fontSize: 22, color: MUTED, marginTop: 10 }}>
-              {`${report.results.overall.wins} won, ${report.results.overall.draws} drawn, ${report.results.overall.losses} lost`}
+              {t(
+                `${report.results.overall.wins} won, ${report.results.overall.draws} drawn, ${report.results.overall.losses} lost`,
+                `Побед ${report.results.overall.wins}, ничьих ${report.results.overall.draws}, поражений ${report.results.overall.losses}`,
+              )}
             </div>
           </div>
         </div>
@@ -152,16 +164,21 @@ export async function renderCard(
           }}
         >
           <div style={{ fontSize: 26, fontWeight: 600, color: SQUARE }}>
-            {top ? "Number one thing to train" : "Biggest leak"}
+            {top ? t("Number one thing to train", "Что тренировать первым") : t("Biggest leak", "Слабое место")}
           </div>
           <div style={{ display: "flex", fontFamily: "Unbounded", fontWeight: 600, fontSize: 34, lineHeight: 1.2, letterSpacing: -1, marginTop: 22 }}>
-            {top ? top.title : "No big leaks found"}
+            {top ? top.title : t("No big leaks found", "Больших слабостей нет")}
           </div>
           <div style={{ display: "flex", fontSize: 25, lineHeight: 1.4, marginTop: 22, color: PAPER, opacity: 0.88 }}>
-            {top ? top.why : "Solid all round. Time to play a stronger version of yourself."}
+            {top
+              ? top.why
+              : t(
+                  "Solid all round. Time to play a stronger version of yourself.",
+                  "Крепкая игра во всём. Пора сыграть с более сильной версией себя.",
+                )}
           </div>
           <div style={{ display: "flex", fontSize: 24, fontWeight: 600, color: SQUARE, marginTop: "auto" }}>
-            Beat the better version of yourself.
+            {t("Beat the better version of yourself.", "Обыграй лучшую версию себя.")}
           </div>
         </div>
       </div>
@@ -201,7 +218,8 @@ function ResultBar({ report }: { report: Report }) {
 }
 
 /** Plain card used when a report can't be built (e.g. unknown username in a link preview). */
-export async function renderFallbackCard() {
+export async function renderFallbackCard(lang: Lang) {
+  const t = translator(lang);
   return new ImageResponse(
     (
       <div
@@ -218,7 +236,7 @@ export async function renderFallbackCard() {
       >
         <div style={{ fontFamily: "Unbounded", fontWeight: 800, fontSize: 108, color: INK, letterSpacing: -3 }}>Doppelganger</div>
         <div style={{ fontSize: 40, fontWeight: 600, color: INK, marginTop: 24 }}>
-          Beat the better version of yourself.
+          {t("Beat the better version of yourself.", "Обыграй лучшую версию себя.")}
         </div>
       </div>
     ),

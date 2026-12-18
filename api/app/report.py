@@ -274,7 +274,7 @@ def train_first(report: dict, games: list[Game]) -> list[dict]:
     if end["total_losses"] >= 5 and (end["losses_on_time_pct"] or 0) >= 25:
         p = end["losses_on_time_pct"]
         ideas.append({
-            "title": t("Clock management", "Контроль времени"),
+            "title": t("Clock management", "Расход времени на часах"),
             "why": t(
                 f"{p}% of your losses ({end['losses_on_time']} of {end['total_losses']}) happen on time, not on the board.",
                 f"{p}% поражений ({end['losses_on_time']} из {end['total_losses']}) случаются по времени, а не на доске.",
@@ -289,7 +289,7 @@ def train_first(report: dict, games: list[Game]) -> list[dict]:
     stronger, _, weaker = report["opponents"]
     if stronger["games"] >= FEW and (stronger["score_pct"] or 0) < 35:
         ideas.append({
-            "title": t("Holding your own against stronger players", "Игра против более сильных"),
+            "title": t("Holding your own against stronger players", "Игра с сильными соперниками"),
             "why": t(
                 f"You score {stronger['score_pct']}% against opponents rated 50+ points above you ({stronger['games']} games).",
                 f"Твой результат {stronger['score_pct']}% против соперников, чей рейтинг выше на 50 и больше "

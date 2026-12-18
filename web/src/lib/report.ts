@@ -1,5 +1,7 @@
 // Shape of the report the Python backend (api/app/report.py) sends back.
 
+import { type Lang, type Translate, translator, withLang, type Words } from "./i18n";
+
 export type Platform = "lichess" | "chesscom";
 
 export const PLATFORM_NAMES: Record<Platform, string> = { lichess: "Lichess", chesscom: "Chess.com" };
@@ -77,14 +79,17 @@ export function apiHeaders(extra?: HeadersInit): Headers {
 }
 
 /** Said when the backend is still asleep after we waited for it. */
-export const WAKING =
-  "The twin server is waking up (it sleeps after two days without visitors). Please try again in a minute.";
+const WAKING: Words = [
+  "The twin server is waking up (it sleeps after two days without visitors). Please try again in a minute.",
+  "Сервер с двойниками просыпается (он засыпает, если два дня никто не заходит). Попробуй ещё раз через минуту.",
+];
 const WAKE_WAIT_MS = 120_000;
 
 /** Call the backend from the server. The live backend sleeps after two days without visitors and the next call
  * wakes it; until it's up, Hugging Face answers with its own page instead of ours. Then wait and try again,
- * for up to two minutes. Throws only if the backend can't be reached at all. */
-export async function callApi(path: string, init?: RequestInit): Promise<Response> {
+ * for up to two minutes. Throws only if the backend can't be reached at all. The answer is in `lang`. */
+export async function callApi(apiPath: string, lang: Lang, init?: RequestInit): Promise<Response> {
+  const path = withLang(apiPath, lang);
   // performance.now(), not Date.now(): Next.js refuses the clock while pre-rendering; this only measures a wait
   const giveUp = performance.now() + WAKE_WAIT_MS;
   for (let attempt = 0; ; attempt++) {
@@ -93,25 +98,29 @@ export async function callApi(path: string, init?: RequestInit): Promise<Respons
     const response = await fetch(`${API_URL}${path}`, { ...init, ...retry, headers: apiHeaders(init?.headers) });
     const ours = response.headers.get("content-type")?.includes("application/json");
     if (ours || response.status < 500) return response;
-    if (performance.now() > giveUp) return Response.json({ detail: WAKING }, { status: 503 });
+    if (performance.now() > giveUp) return Response.json({ detail: translator(lang)(...WAKING) }, { status: 503 });
     await new Promise((resolve) => setTimeout(resolve, 3000));
   }
 }
 
-export async function fetchReport(platform: Platform, username: string): Promise<ReportResult> {
+export async function fetchReport(platform: Platform, username: string, lang: Lang): Promise<ReportResult> {
+  const t = translator(lang);
   let response: Response;
   try {
-    response = await callApi(`/report/${platform}/${encodeURIComponent(username)}`);
+    response = await callApi(`/report/${platform}/${encodeURIComponent(username)}`, lang);
   } catch {
     return {
       ok: false,
       status: 503,
-      message: "The report server isn't running. Start it with the command in the README, then reload this page.",
+      message: t(
+        "The report server isn't running. Start it with the command in the README, then reload this page.",
+        "Сервер отчётов не запущен. Запусти его командой из README и обнови страницу.",
+      ),
     };
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    return { ok: false, status: response.status, message: body.detail ?? "Something went wrong building the report." };
+    return { ok: false, status: response.status, message: body.detail ?? t("Something went wrong building the report.", "Что-то пошло не так, отчёт не построен.") };
   }
   return { ok: true, report: await response.json() };
 }
@@ -141,7 +150,7 @@ export type Brilliant =
 /** How many brilliant moves the player made in their newest games, if that's already known (never waits for it). */
 export async function fetchBrilliantCount(platform: Platform, username: string): Promise<number | null> {
   try {
-    const response = await callApi(`/report/${platform}/${encodeURIComponent(username)}/brilliant`);
+    const response = await callApi(`/report/${platform}/${encodeURIComponent(username)}/brilliant`, "en");
     if (!response.ok) return null;
     const result: Brilliant = await response.json();
     return result.status === "done" ? result.count : null;
@@ -150,20 +159,21 @@ export async function fetchBrilliantCount(platform: Platform, username: string):
   }
 }
 
-const ENDING_NAMES: Record<string, string> = {
-  time: "On time",
-  resign: "Resigned",
-  mate: "Checkmate",
-  abandoned: "Left the game",
-  "draw-agreed": "Agreed",
-  repetition: "Repetition",
-  stalemate: "Stalemate",
-  "insufficient-material": "Not enough material",
-  "50-move-rule": "50-move rule",
-  "timeout-vs-insufficient": "Time out, not enough material",
-  "cheat-detected": "Fair-play ban",
+const ENDING_NAMES: Record<string, Words> = {
+  time: ["On time", "По времени"],
+  resign: ["Resigned", "Сдача"],
+  mate: ["Checkmate", "Мат"],
+  abandoned: ["Left the game", "Выход из игры"],
+  "draw-agreed": ["Agreed", "По согласию"],
+  repetition: ["Repetition", "Повторение"],
+  stalemate: ["Stalemate", "Пат"],
+  "insufficient-material": ["Not enough material", "Мало фигур"],
+  "50-move-rule": ["50-move rule", "50 ходов"],
+  "timeout-vs-insufficient": ["Time out, not enough material", "Время, мало фигур"],
+  "cheat-detected": ["Fair-play ban", "Нечестная игра"],
 };
 
-export function endingName(code: string): string {
-  return ENDING_NAMES[code] ?? code;
+export function endingName(code: string, t: Translate): string {
+  const name = ENDING_NAMES[code];
+  return name ? t(...name) : code;
 }

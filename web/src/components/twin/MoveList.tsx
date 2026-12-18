@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 import type { RatingLabel } from "@/lib/ratings";
 
+import { useT } from "../Language";
 import { RatingMark } from "./RatingMark";
 import { SourceBadge } from "./SourceBadge";
 
@@ -19,6 +20,7 @@ export type PlayedMove = {
  *  every rated move its mark (`ratings`: one entry per move). */
 export function MoveList({ moves, ratings = [] }: { moves: PlayedMove[]; ratings?: (RatingLabel | null)[] }) {
   const box = useRef<HTMLDivElement>(null);
+  const t = useT();
   useEffect(() => {
     // Show the newest move by scrolling only this box. (scrollIntoView would also scroll the page,
     // which moved the board after every move.)
@@ -26,7 +28,7 @@ export function MoveList({ moves, ratings = [] }: { moves: PlayedMove[]; ratings
   }, [moves.length]);
 
   if (moves.length === 0) {
-    return <p className="text-sm text-muted">No moves yet.</p>;
+    return <p className="text-sm text-muted">{t("No moves yet.", "Ходов пока нет.")}</p>;
   }
   const rows: PlayedMove[][] = [];
   for (let i = 0; i < moves.length; i += 2) rows.push(moves.slice(i, i + 2));

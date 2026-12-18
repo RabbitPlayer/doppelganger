@@ -9,7 +9,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/twin
     return Response.json({ detail: "Unknown site" }, { status: 404 });
   }
   const name = encodeURIComponent(decodeURIComponent(username));
-  return forwardToApi(`/twin/${platform}/${name}/rate`, {
+  return forwardToApi(`/twin/${platform}/${name}/rate`, request, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: await request.text(),

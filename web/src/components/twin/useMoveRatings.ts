@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { fetchRatings, type RatingLabel } from "@/lib/ratings";
 
+import { useLang } from "../Language";
+
 type Game = { platform: string; username: string; speed: string; moves: string[]; token: string | null };
 
 /** Every move's key is the game up to and including it, so a rating can never land on another game's move:
@@ -14,6 +16,7 @@ function keyOf(speed: string, moves: string[], ply: number) {
 export function useMoveRatings(on: boolean, { platform, username, speed, moves, token }: Game) {
   const [ratings, setRatings] = useState<Record<string, RatingLabel>>({});
   const [unavailable, setUnavailable] = useState(false);
+  const lang = useLang();
   const asked = useRef(new Set<string>());
   const game = moves.join(" ");
 
@@ -25,7 +28,7 @@ export function useMoveRatings(on: boolean, { platform, username, speed, moves, 
     const keys = plies.map((ply) => keyOf(speed, list, ply));
     keys.forEach((key) => asked.current.add(key));
     const askAgainNextMove = () => keys.forEach((key) => asked.current.delete(key));
-    fetchRatings(platform, username, { speed, moves: list, plies, token })
+    fetchRatings(platform, username, { speed, moves: list, plies, token }, lang)
       .then((answer) => {
         if (answer.status === "no_engine") setUnavailable(true);
         else if (answer.status === "engine_failed") askAgainNextMove();
@@ -37,7 +40,7 @@ export function useMoveRatings(on: boolean, { platform, username, speed, moves, 
         }
       })
       .catch(askAgainNextMove);
-  }, [on, game, speed, token, platform, username, unavailable]);
+  }, [on, game, speed, token, platform, username, unavailable, lang]);
 
   return { labels: on ? moves.map((_, ply) => ratings[keyOf(speed, moves, ply)] ?? null) : [], unavailable };
 }

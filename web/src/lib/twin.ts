@@ -1,14 +1,15 @@
 // Shapes of the twin data the Python backend (api/app/twin/) sends back.
 
+import { type Lang, langOf, translator } from "./i18n";
 import { callApi, type Platform } from "./report";
 
 export type LevelKey = "twin" | "plus100" | "plus200";
 
 export type Level = {
   key: LevelKey;
-  name: string; // "Twin", "Twin +100", "Twin +200"
+  name: string; // "Twin", "Twin +100", "Twin +200" (shown through levelName in labels.ts)
   elo: number;
-  maia_group: string; // Maia-2's rating group, e.g. "1600–1699", "under 1100", "2000+"
+  maia_group: string; // Maia-2's rating group in words, e.g. "1600–1699", "under 1100"
   same_as: LevelKey | null; // set when this level would play like a lower one
   beginner_chance?: number; // under 1100 (needs the engine): how often (0-1) it plays a weaker Maia-2 idea on purpose
 };
@@ -68,33 +69,39 @@ export type TwinMove = {
 
 export type TwinInfoResult = { ok: true; info: TwinInfo } | { ok: false; status: number; message: string };
 
-export async function fetchTwinInfo(platform: Platform, username: string): Promise<TwinInfoResult> {
+export async function fetchTwinInfo(platform: Platform, username: string, lang: Lang): Promise<TwinInfoResult> {
+  const t = translator(lang);
   let response: Response;
   try {
-    response = await callApi(`/twin/${platform}/${encodeURIComponent(username)}`);
+    response = await callApi(`/twin/${platform}/${encodeURIComponent(username)}`, lang);
   } catch {
     return {
       ok: false,
       status: 503,
-      message: "The twin server isn't running. Start it with the command in the README, then reload this page.",
+      message: t(
+        "The twin server isn't running. Start it with the command in the README, then reload this page.",
+        "Сервер с двойниками не запущен. Запусти его командой из README и обнови страницу.",
+      ),
     };
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    return { ok: false, status: response.status, message: body.detail ?? "Something went wrong building your twin." };
+    return { ok: false, status: response.status, message: body.detail ?? t("Something went wrong building your twin.", "Что-то пошло не так, двойник не создан.") };
   }
   return { ok: true, info: await response.json() };
 }
 
-/** Forward a request from the browser to the Python backend and pass its answer straight back. */
-export async function forwardToApi(path: string, init?: RequestInit): Promise<Response> {
+/** Forward a browser's request to the Python backend and pass the answer straight back, in the language it asked
+ * for (?lang=ru). */
+export async function forwardToApi(path: string, request: Request, init?: RequestInit): Promise<Response> {
+  const lang = langOf(request);
   try {
-    const response = await callApi(path, init);
+    const response = await callApi(path, lang, init);
     return new Response(await response.text(), {
       status: response.status,
       headers: { "Content-Type": "application/json" },
     });
   } catch {
-    return Response.json({ detail: "The twin server isn't running." }, { status: 503 });
+    return Response.json({ detail: translator(lang)("The twin server isn't running.", "Сервер с двойниками не запущен.") }, { status: 503 });
   }
 }

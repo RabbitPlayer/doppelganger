@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useT } from "./Language";
+
 const PLATFORMS = [
   { id: "lichess", label: "Lichess" },
   { id: "chesscom", label: "Chess.com" },
@@ -10,6 +12,7 @@ const PLATFORMS = [
 
 export function UsernameForm() {
   const router = useRouter();
+  const t = useT();
   const [platform, setPlatform] = useState<"lichess" | "chesscom">("lichess");
   const [username, setUsername] = useState("");
   const [pending, setPending] = useState(false);
@@ -25,7 +28,7 @@ export function UsernameForm() {
   return (
     <form onSubmit={submit} className="w-full max-w-md space-y-4">
       <fieldset>
-        <legend className="mb-2 text-sm text-muted">Where do you play?</legend>
+        <legend className="mb-2 text-sm text-muted">{t("Where do you play?", "Где ты играешь?")}</legend>
         <div className="inline-flex rounded-full bg-square p-1">
           {PLATFORMS.map((p) => (
             <label
@@ -50,19 +53,19 @@ export function UsernameForm() {
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <label className="sr-only" htmlFor="username">
-          Username
+          {t("Username", "Ник")}
         </label>
         <input
           id="username"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
-          placeholder="Your username"
+          placeholder={t("Your username", "Твой ник")}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
           required
           pattern="[A-Za-z0-9_\-]{2,30}"
-          title="2 to 30 letters, numbers, - or _"
+          title={t("2 to 30 letters, numbers, - or _", "От 2 до 30 латинских букв, цифр, - или _")}
           className="min-w-0 flex-1 rounded-lg border-2 border-ink/20 bg-white px-4 py-3 text-lg focus:border-ink focus:outline-none"
         />
         <button
@@ -70,7 +73,7 @@ export function UsernameForm() {
           disabled={pending}
           className="rounded-lg bg-ink px-6 py-3 font-semibold text-paper hover:bg-ink/90 disabled:opacity-60"
         >
-          {pending ? "Building…" : "Build my report"}
+          {pending ? t("Building…", "Готовим…") : t("Build my report", "Построить отчёт")}
         </button>
       </div>
     </form>

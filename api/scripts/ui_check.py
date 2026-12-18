@@ -7,6 +7,7 @@ on the board and the twin answers. Saves screenshots along the way.
 Needs the backend and website running, and Microsoft Edge (or Chrome: pass --browser).
 Usage (from api/):
     .venv\\Scripts\\python scripts/ui_check.py chesscom Gamersweez --phone --out ../screenshots
+Add --lang ru to check the Russian site: the same game, and no English words may be left on the page.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import argparse
 import base64
 import json
 import random
+import re
 import socket
 import subprocess
 import sys
@@ -28,6 +30,53 @@ import chess
 from websockets.sync.client import connect
 
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+
+
+# What the check looks for on the page, in Russian.
+RUSSIAN = {
+    "Start game": "Начать партию", "Queen": "Ферзь", "Black": "Чёрные", "Resign": "Сдаться",
+    "Tap again to resign": "Нажми ещё раз, чтобы сдаться", "Try again": "Попробовать ещё раз",
+    "Play on from here": "Играть дальше отсюда", "Playing on": "Играем дальше", "Your move": "Твой ход",
+    "Checkmate": "Мат.", "Draw": "Ничья", "resigned": "Ты сдаёшься", "from your games": "из твоих партий",
+}
+LANG = "en"
+
+
+def say(english: str) -> str:
+    return RUSSIAN[english] if LANG == "ru" else english
+
+
+# Everything a visitor can read (or hear from a screen reader), one text per line.
+ALL_TEXT = ("(() => { const out = [document.title]; const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);"
+            " while (walk.nextNode()) { const p = walk.currentNode.parentElement;"
+            " if (p && !p.closest('script,style,[lang=en]:not(html)') && walk.currentNode.data.trim()) out.push(walk.currentNode.data.trim()); }"
+            " for (const e of document.body.querySelectorAll('[title],[aria-label],[placeholder],[alt]'))"
+            " for (const a of ['title', 'aria-label', 'placeholder', 'alt'])"
+            " if (e.getAttribute(a) && !e.closest('[lang=en]:not(html)')) out.push(e.getAttribute(a)); return [...new Set(out)]; })()")
+NAMES_AND_MOVES = re.compile(r"Doppelganger|Maia(-2)?|Chess\.com|Lichess|Stockfish|\bRU\b|\bEN\b|O-O(-O)?"
+                             r"|\b[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?[+#]?")
+
+
+def english_left(b: Browser, *names: str) -> list[str]:
+    """Texts on a Russian page that still have English words in them."""
+    found = []
+    for text in b.js(ALL_TEXT):
+        if text.startswith("To pick up a draggable item"):  # the chessboard library's hidden hint, can't be changed
+            continue
+        rest = NAMES_AND_MOVES.sub("", text)
+        for name in names:
+            rest = re.sub(re.escape(name), "", rest, flags=re.I)
+        if re.search(r"[A-Za-z]{2,}", rest):
+            found.append(text)
+    return found
+
+
+def check_language(b: Browser, username: str, where: str) -> None:
+    assert b.js("document.documentElement.lang") == LANG, f"{where}: the page isn't marked as {LANG}"
+    if LANG == "ru":
+        left = english_left(b, username)
+        assert not left, f"{where}: English left on the Russian page: {left}"
+        print(f"{where}: everything is in Russian")
 
 
 def free_port() -> int:
@@ -200,11 +249,11 @@ def tap_move(b: Browser, board_id: str, move: chess.Move, container: str | None 
     b.tap(f"{board_id}-square-{chess.square_name(move.to_square)}")
     if move.promotion:
         scope = f"document.getElementById('{container}')" if container else "document"
-        b.wait_for(f"[...{scope}.querySelectorAll('button')].some(b => b.textContent.includes('Queen'))", 5)
-        b.js(f"[...{scope}.querySelectorAll('button')].find(b => b.textContent.includes('Queen')).click()")
+        b.wait_for(f"[...{scope}.querySelectorAll('button')].some(b => b.textContent.includes('{say('Queen')}'))", 5)
+        b.js(f"[...{scope}.querySelectorAll('button')].find(b => b.textContent.includes('{say('Queen')}')).click()")
 
 
-def check_review(b: Browser, out: Path, name: str, you: chess.Color, rng: random.Random, smart: bool, phone: bool) -> None:
+def check_review(b: Browser, username: str, out: Path, name: str, you: chess.Color, rng: random.Random, smart: bool, phone: bool) -> None:
     """The after-game review: cards, one "Try again" move, then "Play on from here"."""
     heading = b.wait_for(REVIEW_HEADING, 90)
     cards = b.js("[...document.querySelectorAll('#game-review li[id^=moment-]')]"
@@ -212,6 +261,7 @@ def check_review(b: Browser, out: Path, name: str, you: chess.Color, rng: random
     print(f"review: {heading}")
     for title, text in cards:
         print(f"  {title}: {text}")
+    check_language(b, username, "review")
     b.js("document.getElementById('game-review').scrollIntoView()")
     time.sleep(0.5)
     b.screenshot(out / f"play-{name}-review.png", full_page=not phone)
@@ -219,7 +269,7 @@ def check_review(b: Browser, out: Path, name: str, you: chess.Color, rng: random
         print("no moments in this game: nothing to try again")
         return
 
-    b.click_in("moment-1", "Try again")
+    b.click_in("moment-1", say("Try again"))
     b.js("document.getElementById('moment-1').scrollIntoView()")
     time.sleep(0.4)
     fen, played = b.js("[document.getElementById('moment-1').dataset.fen, document.getElementById('moment-1').dataset.played]")
@@ -231,15 +281,15 @@ def check_review(b: Browser, out: Path, name: str, you: chess.Color, rng: random
     print(f"try again {position.san(move)} -> {verdict}")
     b.screenshot(out / f"play-{name}-try.png", full_page=not phone)
 
-    b.click_in("moment-1", "Play on from here")
-    status = b.wait_for(f"(() => {{ const s = {STATUS}; return s.includes('Playing on') ? s : ''; }})()", 10)
+    b.click_in("moment-1", say("Play on from here"))
+    status = b.wait_for(f"(() => {{ const s = {STATUS}; return s.includes('{say('Playing on')}') ? s : ''; }})()", 10)
     time.sleep(1.0)  # the page scrolls back up to the board
     shown = read_board(b, you)
     assert shown.board_fen() == position.board_fen(), "play on: the board doesn't show the moment's position"
     start_pos = b.js(BOARD_POS)
     before = b.js(TWIN_BADGES)
     tap_move(b, "twin-board", pick_move(shown, rng, smart))
-    b.wait_for(f"{TWIN_BADGES} > {before} || /Checkmate|Draw/.test({STATUS})", 30)
+    b.wait_for(f"{TWIN_BADGES} > {before} || /{say('Checkmate')}|{say('Draw')}/.test({STATUS})", 30)
     time.sleep(0.3)
     pos = b.js(BOARD_POS)
     assert pos == start_pos, f"play on: the board moved from {start_pos} to {pos}"
@@ -306,7 +356,10 @@ def main() -> None:
                         help="your side looks three moves ahead and likes pushing pawns (to reach a promotion)")
     parser.add_argument("--ratings", action="store_true",
                         help="turn on 'Show move ratings' and check the marks, the badges and that the review agrees")
+    parser.add_argument("--lang", choices=["en", "ru"], default="en", help="which language of the site to check")
     args = parser.parse_args()
+    global LANG
+    LANG = args.lang
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # sentences contain "→"
     args.out.mkdir(parents=True, exist_ok=True)
     rng = random.Random(args.seed)
@@ -319,9 +372,10 @@ def main() -> None:
             b.send("Emulation.setDeviceMetricsOverride", width=390, height=844, deviceScaleFactor=2, mobile=True)
         else:
             b.send("Emulation.setDeviceMetricsOverride", width=1280, height=900, deviceScaleFactor=1, mobile=False)
+        b.send("Network.setCookie", name="lang", value=LANG, url=args.site)  # as the RU / EN switch does
         b.send("Page.navigate", url=f"{args.site}/play/{args.platform}/{args.username}")
         # The page streams in: wait until the button is on screen, not just in the page's hidden part.
-        b.wait_for("[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Start game'"
+        b.wait_for(f"[...document.querySelectorAll('button')].some(b => b.textContent.trim() === '{say('Start game')}'"
                    " && b.offsetParent !== null)")
         # A button on screen does nothing until the page's code has loaded and React has taken it over.
         seen = time.time()
@@ -332,27 +386,30 @@ def main() -> None:
         print(f"page width {width[0]} for a {width[1]} px screen", "(fits)" if width[0] <= width[1] else "(TOO WIDE)")
         b.screenshot(args.out / f"play-{name}-setup.png")
 
+        check_language(b, args.username, "play page")
+
         if args.black:
-            b.click_button("Black")
+            b.click_button(say("Black"))
         assert b.js(f"{BOARD_RATINGS}.length") == 0 and b.js("document.querySelector('[role=switch]').ariaChecked") == "false", \
             "move ratings must be off at the start"
         if args.ratings:
             b.js("document.querySelector('[role=switch]').click()")
-        b.click_button("Start game")
+        b.click_button(say("Start game"))
         # Bring the board into view once; after that, the page must not move it (taps don't scroll).
         b.js(f"window.scrollTo(0, Math.max(0, window.scrollY + {BOARD_POS}[1] - 10))")
         time.sleep(0.3)
         start_pos = b.js(BOARD_POS)
         moved: list[tuple[int, list[float]]] = []
         my_moves = promotions = badges_seen = 0
+        ends = [say("Checkmate"), say("Draw"), say("resigned")]
         while True:
-            status = b.wait_for(f"(() => {{ const s = {STATUS}; return s.includes('Your move') || s.includes('Checkmate')"
-                                " || s.includes('Draw') || s.includes('resigned') ? s : ''; })()")
-            if "Checkmate" in status or "Draw" in status or "resigned" in status:
+            words = json.dumps([say("Your move"), *ends], ensure_ascii=False)
+            status = b.wait_for(f"(() => {{ const s = {STATUS}; return {words}.some(w => s.includes(w)) ? s : ''; }})()")
+            if any(word in status for word in ends):
                 break
             if args.resign_after and my_moves >= args.resign_after:
-                b.click_button("Resign")
-                b.click_button("Tap again to resign")
+                b.click_button(say("Resign"))
+                b.click_button(say("Tap again to resign"))
                 continue
             time.sleep(0.3)  # let the twin's move finish animating
             board = read_board(b, you)
@@ -361,8 +418,8 @@ def main() -> None:
             b.tap(f"twin-board-square-{chess.square_name(move.from_square)}")
             b.tap(f"twin-board-square-{chess.square_name(move.to_square)}")
             if move.promotion:
-                b.wait_for("[...document.querySelectorAll('button')].some(b => b.textContent.includes('Queen'))", 5)
-                b.js("[...document.querySelectorAll('button')].find(b => b.textContent.includes('Queen')).click()")
+                b.wait_for(f"[...document.querySelectorAll('button')].some(b => b.textContent.includes('{say('Queen')}'))", 5)
+                b.js(f"[...document.querySelectorAll('button')].find(b => b.textContent.includes('{say('Queen')}')).click()")
                 queen = f"twin-board-piece-{'w' if you == chess.WHITE else 'b'}Q-{chess.square_name(move.to_square)}"
                 assert b.wait_for(f"!!document.getElementById('{queen}')", 5), "promoted pawn didn't become a queen"
                 promotions += 1
@@ -373,7 +430,7 @@ def main() -> None:
             if my_moves == 6:
                 b.screenshot(args.out / f"play-{name}-game.png", full_page=not args.phone)
             # Wait for the twin's reply (a new badge) unless our move ended the game.
-            b.wait_for(f"{TWIN_BADGES} > {before} || /Checkmate|Draw/.test({STATUS})", 30)
+            b.wait_for(f"{TWIN_BADGES} > {before} || /{say('Checkmate')}|{say('Draw')}/.test({STATUS})", 30)
             time.sleep(0.3)
             if args.ratings:
                 # (gone when the twin just took the piece there: then that square has the twin's badge)
@@ -383,7 +440,7 @@ def main() -> None:
                 moved.append((my_moves, pos))
 
         badges = b.js("[...document.querySelectorAll('ol li span.rounded-full')].map(s => s.textContent)")
-        book = sum(1 for t in badges if t == "from your games")
+        book = sum(1 for t in badges if t == say("from your games"))
         print(f"game over after {my_moves} of your moves: {status!r}")
         print(f"twin moves with a badge: {len(badges)} ({book} from your games, {len(badges) - book} Maia), "
               f"promotions by you: {promotions}")
@@ -395,7 +452,7 @@ def main() -> None:
         print(f"board stayed at {start_pos} (x, y on screen) after every move")
         if args.ratings:
             check_ratings(b, badges_seen, my_moves)
-        check_review(b, args.out, name, you, rng, args.smart, args.phone)
+        check_review(b, args.username, args.out, name, you, rng, args.smart, args.phone)
     finally:
         b.close()
 

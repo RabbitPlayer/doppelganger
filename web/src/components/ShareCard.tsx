@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "react";
 
-export const BRILLIANT_READY = "brilliant-ready"; // sent when the brilliant-move count appears: redraw the card
+import { speedName } from "@/lib/labels";
 
 import { CopyLinkButton } from "./CopyLinkButton";
+import { useLang, useT } from "./Language";
+
+export const BRILLIANT_READY = "brilliant-ready"; // sent when the brilliant-move count appears: redraw the card
 
 type Rating = { speed: string; rating: number };
 
@@ -27,6 +30,8 @@ export function ShareCard({
 }) {
   const [speed, setSpeed] = useState(initialSpeed ?? defaultSpeed);
   const [brilliant, setBrilliant] = useState(false);
+  const lang = useLang();
+  const t = useT();
   useEffect(() => {
     const redraw = () => setBrilliant(true);
     window.addEventListener(BRILLIANT_READY, redraw);
@@ -36,7 +41,7 @@ export function ShareCard({
   const isDefault = speed === defaultSpeed;
 
   // ?b=1 only makes it a new address, so the browser fetches the card again (now with the brilliant moves)
-  const query = [key && `speed=${key}`, brilliant && "b=1"].filter(Boolean).join("&");
+  const query = [key && `speed=${key}`, lang !== "en" && `lang=${lang}`, brilliant && "b=1"].filter(Boolean).join("&");
   const cardUrl = `${reportPath}/card${query ? `?${query}` : ""}`;
   const downloadUrl = `${cardUrl}${query ? "&" : "?"}download=1`;
   // Only add ?card= to the shared link when it differs from the default, to keep links short.
@@ -53,17 +58,22 @@ export function ShareCard({
         className="h-auto w-full rounded-xl bg-square shadow-[0_1px_0_rgba(27,42,65,0.08),0_12px_32px_-12px_rgba(27,42,65,0.35)]"
       />
       <div>
-        <h2 className="heading-2xl">Share your report</h2>
+        <h2 className="heading-2xl">{t("Share your report", "Поделись отчётом")}</h2>
         <p className="mt-2 text-ink/80">
-          Download this card to post on social media, or copy the link. When you paste the link in a chat, this card
-          shows up as the preview.
+          {t(
+            "Download this card to post on social media, or copy the link. When you paste the link in a chat, this card shows up as the preview.",
+            "Скачай карточку для соцсетей или скопируй ссылку. Если вставить ссылку в чат, карточка появится как превью.",
+          )}
         </p>
 
         {ratings.length > 1 && (
           <fieldset className="mt-5">
-            <legend className="text-sm font-semibold text-muted">Rating on the card</legend>
+            <legend className="text-sm font-semibold text-muted">{t("Rating on the card", "Рейтинг на карточке")}</legend>
             <p className="text-sm text-ink/80">
-              You have a different rating for each speed of game. Pick the one you want to show off.
+              {t(
+                "You have a different rating for each speed of game. Pick the one you want to show off.",
+                "Для каждого контроля времени рейтинг свой. Выбери, какой показать.",
+              )}
             </p>
             <div className="mt-2 inline-flex flex-wrap rounded-lg border-2 border-ink p-0.5">
               {ratings.map((r) => {
@@ -78,8 +88,8 @@ export function ShareCard({
                       active ? "bg-ink text-paper" : "hover:bg-ink/10"
                     }`}
                   >
-                    {r.speed} {r.rating}
-                    {r.speed === defaultSpeed && <span className="sr-only"> (most played)</span>}
+                    {speedName(r.speed, t)} {r.rating}
+                    {r.speed === defaultSpeed && <span className="sr-only"> {t("(most played)", "(самый частый)")}</span>}
                   </button>
                 );
               })}
@@ -89,7 +99,7 @@ export function ShareCard({
 
         <div className="mt-5 flex flex-wrap gap-3">
           <a href={downloadUrl} download className="rounded-lg bg-ink px-5 py-3 font-semibold text-paper hover:bg-ink/90">
-            Download image
+            {t("Download image", "Скачать картинку")}
           </a>
           <CopyLinkButton path={sharePath} />
         </div>

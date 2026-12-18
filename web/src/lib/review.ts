@@ -1,5 +1,7 @@
 // Shapes of the after-game review the Python backend (api/app/twin/review.py) sends back.
 
+import type { Translate } from "./i18n";
+
 export type MoveScore = {
   uci: string;
   san: string;
@@ -53,9 +55,10 @@ export type TryResult = {
 };
 
 /** Engine score in pawns from your side, e.g. "+5.8", "−0.3", or "mate for you" when someone has a forced mate. */
-export function pawns(cp: number): string {
-  if (Math.abs(cp) >= 99_000) return cp > 0 ? "mate for you" : "mate for your twin";
-  const value = (Math.abs(cp) / 100).toFixed(1);
-  if (value === "0.0") return "0.0"; // no "−0.0"
+export function pawns(cp: number, t: Translate): string {
+  if (Math.abs(cp) >= 99_000) return cp > 0 ? t("mate for you", "мат в твою пользу") : t("mate for your twin", "мат в пользу двойника");
+  const fixed = (Math.abs(cp) / 100).toFixed(1);
+  const value = t(fixed, fixed.replace(".", ","));
+  if (fixed === "0.0") return value; // no "−0.0"
   return cp > 0 ? `+${value}` : `−${value}`;
 }

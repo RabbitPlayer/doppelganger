@@ -11,16 +11,18 @@ import {
   type SquareHandlerArgs,
 } from "react-chessboard";
 
+import type { Words } from "@/lib/i18n";
 import type { RatingLabel } from "@/lib/ratings";
 
+import { useT } from "../Language";
 import { BoardRating } from "./RatingMark";
 
-const PROMOTION_PIECES = [
-  { piece: "q", name: "Queen", white: "♕", black: "♛" },
-  { piece: "r", name: "Rook", white: "♖", black: "♜" },
-  { piece: "b", name: "Bishop", white: "♗", black: "♝" },
-  { piece: "n", name: "Knight", white: "♘", black: "♞" },
-] as const;
+const PROMOTION_PIECES: { piece: string; name: Words; white: string; black: string }[] = [
+  { piece: "q", name: ["Queen", "Ферзь"], white: "♕", black: "♛" },
+  { piece: "r", name: ["Rook", "Ладья"], white: "♖", black: "♜" },
+  { piece: "b", name: ["Bishop", "Слон"], white: "♗", black: "♝" },
+  { piece: "n", name: ["Knight", "Конь"], white: "♘", black: "♞" },
+];
 
 // Keep the library's board layout (it's a grid that fills the width) and add rounded corners and a shadow.
 const BOARD_STYLE = {
@@ -50,6 +52,7 @@ type Props = {
 
 /** A chessboard you can play on by tapping (piece, then square) or dragging, with a promotion picker. */
 export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove, arrows, ratings = [] }: Props) {
+  const t = useT();
   // Selection and the promotion question belong to one position: a new position clears them.
   const [selection, setSelection] = useState<{ fen: string; square: Square } | null>(null);
   const [promotionAsk, setPromotionAsk] = useState<{ fen: string; from: Square; to: Square } | null>(null);
@@ -140,27 +143,27 @@ export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove
       {promotion && (
         <div className="absolute inset-0 flex items-center justify-center rounded-[10px] bg-ink/55">
           <div className="rounded-xl bg-paper p-[min(1rem,3cqw)] text-center shadow-xl">
-            <p className="text-sm font-semibold @min-[320px]:text-base">Promote your pawn to:</p>
+            <p className="text-sm font-semibold @min-[320px]:text-base">{t("Promote your pawn to:", "Превратить пешку:")}</p>
             <div className="mt-[min(0.75rem,2cqw)] flex gap-[min(0.5rem,1.5cqw)]">
               {PROMOTION_PIECES.map((p) => (
                 <button
                   key={p.piece}
                   type="button"
                   onClick={() => tryMove(promotion.from, promotion.to, p.piece)}
-                  aria-label={p.name}
+                  aria-label={t(...p.name)}
                   className="flex size-[min(4rem,18cqw)] flex-col items-center justify-center rounded-lg border-2 border-ink/20 hover:border-ink"
                 >
                   <span className="text-[min(1.875rem,10cqw)] leading-none" aria-hidden="true">
                     {you === "w" ? p.white : p.black}
                   </span>
                   <span className="hidden text-xs @min-[320px]:block" aria-hidden="true">
-                    {p.name}
+                    {t(...p.name)}
                   </span>
                 </button>
               ))}
             </div>
             <button type="button" onClick={() => setPromotionAsk(null)} className="mt-[min(0.75rem,2cqw)] text-sm text-muted underline">
-              Cancel
+              {t("Cancel", "Отмена")}
             </button>
           </div>
         </div>

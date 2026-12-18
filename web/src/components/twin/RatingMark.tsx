@@ -1,8 +1,14 @@
+"use client";
+
 import { type RatingLabel, RATINGS } from "@/lib/ratings";
+
+import { useT } from "../Language";
 
 /** A move's rating next to the move: "!!", "?"… The full name is there for screen readers and on hover. */
 export function RatingMark({ label }: { label: RatingLabel }) {
-  const { mark, name, color } = RATINGS[label];
+  const t = useT();
+  const { mark, name: words, color } = RATINGS[label];
+  const name = t(...words);
   return (
     <span role="img" aria-label={name} title={name} data-rating={label} className="font-extrabold" style={{ color }}>
       {mark}
@@ -13,7 +19,9 @@ export function RatingMark({ label }: { label: RatingLabel }) {
 /** A move's rating on the board, in the top right corner of the square it was played to.
  *  Sized in cqw (1% of the board's width), so it fits any board. */
 export function BoardRating({ square, label, flipped }: { square: string; label: RatingLabel; flipped: boolean }) {
-  const { mark, name, color } = RATINGS[label];
+  const t = useT();
+  const { mark, name: words, color } = RATINGS[label];
+  const name = t(...words);
   const file = square.charCodeAt(0) - 97;
   const rank = Number(square[1]) - 1;
   const column = flipped ? 7 - file : file;
