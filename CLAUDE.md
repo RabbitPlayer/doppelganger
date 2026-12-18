@@ -253,17 +253,31 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   before the first tap. Tests: `npm test` in `web/` (Node's own test runner, no package); `ui_check.py` listens too: every
   move in the game must have made its own sound.
 
+### What's live now (end of session 7, 2026-12-18)
+
+https://doppelganger-rabbit.vercel.app (Vercel, redeployed by every push to main) + the private Space on CPU basic (app code from
+commit `7e3bac3`; deployed by hand with `deploy_space.py`). No open branches; nothing half-finished.
+- Style Report (Lichess + Chess.com) with brilliant moves and the share card; twin bot (Twin / +100 / +200) with fewer repeats
+  and weaker play under 750; live move ratings switch; after-game review with Try again and Play on.
+- The whole site in Russian and English (EN / RU switch), the new fonts, and sounds with a 🔊 / 🔇 button.
+- Checked live on 2026-12-18 with a simulated phone and desktop: full games in RU and EN (review, Try again, Play on, a sound for
+  every move), home and both report pages. Not yet checked: the sounds on a real phone.
+
 ### Next steps (in order)
 
-0. Session 7 is **done**: all 5 items, the fonts and the sounds are live. Live checks 2026-12-18: full games in RU and EN on
-   desktop and phone (review, Try again, Play on, a sound for every move), home and both report pages in both languages.
-   - Small bug found 2026-12-18, not fixed: the move-match cache file name (`quality_file` in `app/twin/evaluate.py`)
-     is built from the username before any check, and `GET /twin/{site}/{user}/quality` doesn't check `USERNAME_RE`
-     (the brilliant-move endpoint does). Fix test-first like `test_brilliant_moves_endpoint`.
-1. **Founder re-tests** the fixes: play Twin +200 again (is it now a fair challenge, too hard, still
-   human?) and check on a phone that the board stays still. Then **test with friends**: the Style Report
-   *and* the twin (a game each). Note what is confusing; fix wording or bugs before building anything new.
-2. **Known twin issues to watch** (not fixed yet):
+1. **Username bug (first)**: the move-match cache file name (`quality_file` in `app/twin/evaluate.py`) is built from the
+   username before any check, and `GET /twin/{site}/{user}/quality` doesn't check `USERNAME_RE` (the brilliant-move
+   endpoint does). Fix test-first like `test_brilliant_moves_endpoint`, then deploy the Space.
+2. **The 287 twin**: the friend rated 287 plays their twin. Still too strong -> tune `BEGINNER_*` in `player.py` (numbers in
+   "Session 7", item 2).
+3. **User feedback on the Russian version**: show the live site to the 3 users again; is any Russian text confusing or
+   unnatural? Also ask about the sounds (on a real phone), Twin +200 (fair, too hard, still human?) and the review (are the
+   sentences right, is "Try again" useful?). Fix wording and bugs before building anything new.
+4. **Then the next feature: accounts, saved games, progress chart** (MVP item 5).
+
+Keep an eye on:
+- The first real wake-up of the Space after 48 h without visitors (not seen yet).
+- **Known twin issues** (not fixed yet):
    - +100 / +200 don't check opening-book moves (they play the founder's own openings as-is). If a book
      blunder shows up at +200, consider checking book moves there too.
    - Bot-vs-bot scores overstate the level gaps for humans (bots punish every blunder). If +200 feels too
@@ -278,16 +292,9 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
    - Against random moves the twin sometimes stalemates instead of mating (sampling): 3 of 18 API games,
      and 2 of 4 browser games against a pawn-pushing test player. Watch real games; if it shows up
      against people, add a "don't stalemate when winning" check (a rule, not an engine picking moves).
-3. **Live demo is up** (2026-12-17): https://doppelganger-rabbit.vercel.app (see "Session 6"). Still to do, with the
-   Repo is **public** since 2026-12-17 (clean history, see "Session 6"); the founder tested it on their phone. Still to
-   do: reconnect Vercel to the new repo if not done; watch the first real wake-up after 48 h asleep.
-4. **Founder + friends test the after-game review**: are the sentences right and clear? Is "Try again" useful?
-   Known gaps: the explanation rules don't know pins, skewers or trapped pieces (they fall back to "This loses
-   your bishop within a few moves" or the winning-chances sentence); a review holds the shared Stockfish for
-   ~2 s, so other players' +100/+200 moves wait. The fair-play gap (reviewing a game played elsewhere) was closed
-   on 2026-12-17 with signed games (see "Session 6").
-   The 4 small bugs deferred from the final review were fixed on 2026-12-17 (see "Session 5" above).
-5. **Next feature: accounts, saved games, progress chart** (MVP item 5).
+- **Known review gaps**: the explanation rules don't know pins, skewers or trapped pieces (they fall back to "This loses
+  your bishop within a few moves" or the winning-chances sentence); a review holds the shared Stockfish for several
+  seconds, so other players' +100/+200 moves wait.
 
 Remaining MVP checklist (one at a time, in order):
 1. Username import + Style Report + shareable card ← done 2026-12-10
