@@ -77,7 +77,7 @@ export function MomentCard({ moment, index, platform, username, you, onPlayOn }:
 
   return (
     <li id={`moment-${index}`} data-fen={moment.fen} data-played={played.uci} className="rounded-xl bg-white p-4 shadow-[0_1px_0_rgba(27,42,65,0.06)] sm:p-5">
-      <h3 className="font-display text-xl font-bold">Move {moment.move_number}</h3>
+      <h3 className="heading-xl">Move {moment.move_number}</h3>
       <div className="mt-3 grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
         <div className="w-full max-w-[320px]">
           <PlayBoard
@@ -172,7 +172,7 @@ function Chances({ before, after, better }: { before: number; after: number; bet
     <div>
       <p className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span>Your winning chances</span>
-        <span className="font-display text-lg font-bold tabular-nums">
+        <span className="heading-lg tabular-nums">
           {Math.round(before)}% → {Math.round(after)}%
         </span>
       </p>

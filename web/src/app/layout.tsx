@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Public_Sans } from "next/font/google";
+import { Onest, Unbounded } from "next/font/google";
 import "./globals.css";
 
-const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
-const publicSans = Public_Sans({ variable: "--font-public", subsets: ["latin"] });
+// Both fonts have full Russian (Cyrillic) letters. Headings and the logo: Unbounded. Body text: Onest.
+const unbounded = Unbounded({ variable: "--font-unbounded", subsets: ["latin", "cyrillic"] });
+const onest = Onest({ variable: "--font-onest", subsets: ["latin", "cyrillic"] });
 
 // Full site address, needed so link previews can find the card image: SITE_URL if set (your own domain),
 // else the address Vercel gives the live site, else your PC.
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${bricolage.variable} ${publicSans.variable} h-full antialiased`}>
+    <html lang="en" className={`${unbounded.variable} ${onest.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">{children}</body>
     </html>
   );

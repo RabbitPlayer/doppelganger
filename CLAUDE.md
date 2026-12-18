@@ -388,7 +388,7 @@ with the same `GAME_SECRET` (PowerShell: `$env:GAME_SECRET = "local-check"` in b
 - 2026-12-10: Style Report v1 built. Last 1,000 standard games per account; 1-hour file cache.
   Report is a server-rendered page at `/report/{lichess|chesscom}/{username}` so it can be shared.
 - 2026-12-10: Design: cool chessboard palette (ink `#1B2A41`, paper `#F3F5F7`), Bricolage Grotesque +
-  Public Sans, "mirror" reflection of the name as the signature element. Wins blue `#2563C9`,
+  Public Sans (replaced 2026-12-18, see below), "mirror" reflection of the name as the signature element. Wins blue `#2563C9`,
   losses orange `#D9480F`, draws grey (checked for colour-blind safety; teal/magenta failed).
 - 2026-12-10: Report made beginner-friendly: a plain-English line under every number; "Your style in
   3 sentences" (built in `api/app/report.py` → `style_summary`) and "Your top 3 things to train" at the top.
@@ -436,3 +436,8 @@ with the same `GAME_SECRET` (PowerShell: `$env:GAME_SECRET = "local-check"` in b
   same moves = same twin move, so the twin can't be re-asked until it copies a real opponent.
 - 2026-12-17: Privacy before going public: commits use the GitHub no-reply email; the history will be rewritten to it,
   and PLAN.md (business research) stays private (removed from the public history, kept on the founder's PC).
+- 2026-12-18: Fonts (founder's choice from side-by-side screenshots, EN and RU): **Unbounded** for headings and the logo,
+  **Onest** for body text; both OFL with full Cyrillic. Replaces Bricolage Grotesque + Public Sans. Unbounded is wide, so
+  headings use our own `heading-lg/xl/2xl/3xl` classes (`globals.css`), smaller than Tailwind's sizes, and names are sized
+  from measured letter widths (`web/src/lib/displayWidth.ts`, used by `Mirror` and the card) so they stay on one line.
+  Digits line up only where needed (`tabular-nums`). The Russian version says «ты».

@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
+import { displayEms } from "./displayWidth";
 import { PLATFORM_NAMES, type Report } from "./report";
 
 export const CARD_SIZE = { width: 1200, height: 630 };
@@ -17,17 +18,19 @@ const MUTED = "#566376";
 // Fonts never change, so read them once when the server starts.
 const assets = join(process.cwd(), "assets");
 const fontsPromise = Promise.all([
-  readFile(join(assets, "BricolageGrotesque-ExtraBold.ttf")),
-  readFile(join(assets, "PublicSans-Regular.ttf")),
-  readFile(join(assets, "PublicSans-SemiBold.ttf")),
+  readFile(join(assets, "Unbounded-ExtraBold.ttf")),
+  readFile(join(assets, "Unbounded-SemiBold.ttf")),
+  readFile(join(assets, "Onest-Regular.ttf")),
+  readFile(join(assets, "Onest-SemiBold.ttf")),
 ]);
 
 async function fonts() {
-  const [display, regular, semibold] = await fontsPromise;
+  const [display, heading, regular, semibold] = await fontsPromise;
   return [
-    { name: "Bricolage", data: display, weight: 800 as const, style: "normal" as const },
-    { name: "Public Sans", data: regular, weight: 400 as const, style: "normal" as const },
-    { name: "Public Sans", data: semibold, weight: 600 as const, style: "normal" as const },
+    { name: "Unbounded", data: display, weight: 800 as const, style: "normal" as const },
+    { name: "Unbounded", data: heading, weight: 600 as const, style: "normal" as const },
+    { name: "Onest", data: regular, weight: 400 as const, style: "normal" as const },
+    { name: "Onest", data: semibold, weight: 600 as const, style: "normal" as const },
   ];
 }
 
@@ -49,21 +52,10 @@ export function cardRating(report: Report, speed?: string | null): { speed: stri
   return report.ratings.find((r) => r.speed === main) ?? null;
 }
 
-// Rough width of each character in the display font, as a share of the font size.
-// Estimates lean wide so the name always fits; they don't need to be exact.
-function charWidth(ch: string): number {
-  if ("MWmw".includes(ch)) return 0.92;
-  if ("ijlI.,'!|".includes(ch)) return 0.3;
-  if ("frt-".includes(ch)) return 0.45;
-  if (ch >= "A" && ch <= "Z") return 0.7;
-  return 0.6;
-}
-
-/** Biggest font size (up to 132px) at which the username fits on one line in the left half of the card. */
+/** Biggest font size (up to 110px) at which the username fits on one line in the left half of the card. */
 function nameSize(name: string) {
   const available = 640; // left column width minus padding, with a little room to spare
-  const ems = [...name].reduce((sum, ch) => sum + charWidth(ch), 0);
-  return Math.max(24, Math.min(132, Math.floor(available / ems)));
+  return Math.max(24, Math.min(110, Math.floor(available / displayEms(name))));
 }
 
 export async function renderCard(
@@ -80,24 +72,25 @@ export async function renderCard(
 
   return new ImageResponse(
     (
-      <div style={{ display: "flex", width: "100%", height: "100%", background: PAPER, fontFamily: "Public Sans" }}>
+      <div style={{ display: "flex", width: "100%", height: "100%", background: PAPER, fontFamily: "Onest" }}>
         {/* Left: who you are */}
         <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: "56px 48px 52px 64px" }}>
           <div style={{ fontSize: 26, fontWeight: 600, color: MUTED }}>Doppelganger Style Report</div>
 
           <div style={{ display: "flex", flexDirection: "column", marginTop: 28 }}>
             <div
-              style={{ fontFamily: "Bricolage", fontSize: size, lineHeight: 0.9, color: INK, letterSpacing: -2 }}
+              style={{ fontFamily: "Unbounded", fontWeight: 800, fontSize: size, lineHeight: 0.95, color: INK, letterSpacing: -2 }}
             >
               {name}
             </div>
-            {/* The twin: a faded, flipped copy, cut off halfway */}
-            <div style={{ display: "flex", height: size * 0.42, overflow: "hidden" }}>
+            {/* The twin: a faded, flipped copy, cut off partway */}
+            <div style={{ display: "flex", height: size * 0.56, overflow: "hidden" }}>
               <div
                 style={{
-                  fontFamily: "Bricolage",
+                  fontFamily: "Unbounded",
+                  fontWeight: 800,
                   fontSize: size,
-                  lineHeight: 0.9,
+                  lineHeight: 0.95,
                   color: INK,
                   letterSpacing: -2,
                   opacity: 0.13,
@@ -112,14 +105,15 @@ export async function renderCard(
           <div style={{ display: "flex", fontSize: 34, fontWeight: 600, color: INK, marginTop: 8 }}>
             {rating ? `${rating.speed} ${rating.rating} on ${site}` : `Plays on ${site}`}
           </div>
-          <div style={{ display: "flex", fontFamily: "Bricolage", fontSize: 48, color: INK, marginTop: 18, lineHeight: 1.05 }}>
+          <div style={{ display: "flex", fontFamily: "Unbounded", fontWeight: 600, fontSize: 36, color: INK, marginTop: 20, lineHeight: 1.2, letterSpacing: -1 }}>
             {report.style.label}
           </div>
           {brilliant !== null && brilliant > 0 && (
             <div style={{ display: "flex", alignItems: "center", fontSize: 26, color: INK, marginTop: 18 }}>
               <span
                 style={{
-                  fontFamily: "Bricolage",
+                  fontFamily: "Unbounded",
+                  fontWeight: 800,
                   background: "#2563c9",
                   color: PAPER,
                   borderRadius: 999,
@@ -134,7 +128,7 @@ export async function renderCard(
           )}
           <div style={{ display: "flex", flexDirection: "column", marginTop: "auto" }}>
             <div style={{ display: "flex", alignItems: "baseline", fontSize: 26, color: MUTED }}>
-              <span style={{ fontFamily: "Bricolage", fontSize: 44, color: INK, marginRight: 14 }}>
+              <span style={{ fontFamily: "Unbounded", fontWeight: 600, fontSize: 36, color: INK, marginRight: 14 }}>
                 {`${report.results.overall.score_pct}%`}
               </span>
               {`score in ${report.sample.games} games`}
@@ -160,7 +154,7 @@ export async function renderCard(
           <div style={{ fontSize: 26, fontWeight: 600, color: SQUARE }}>
             {top ? "Number one thing to train" : "Biggest leak"}
           </div>
-          <div style={{ display: "flex", fontFamily: "Bricolage", fontSize: 50, lineHeight: 1.05, marginTop: 22 }}>
+          <div style={{ display: "flex", fontFamily: "Unbounded", fontWeight: 600, fontSize: 34, lineHeight: 1.2, letterSpacing: -1, marginTop: 22 }}>
             {top ? top.title : "No big leaks found"}
           </div>
           <div style={{ display: "flex", fontSize: 25, lineHeight: 1.4, marginTop: 22, color: PAPER, opacity: 0.88 }}>
@@ -219,10 +213,10 @@ export async function renderFallbackCard() {
           height: "100%",
           background: PAPER,
           padding: 80,
-          fontFamily: "Public Sans",
+          fontFamily: "Onest",
         }}
       >
-        <div style={{ fontFamily: "Bricolage", fontSize: 140, color: INK, letterSpacing: -3 }}>Doppelganger</div>
+        <div style={{ fontFamily: "Unbounded", fontWeight: 800, fontSize: 108, color: INK, letterSpacing: -3 }}>Doppelganger</div>
         <div style={{ fontSize: 40, fontWeight: 600, color: INK, marginTop: 24 }}>
           Beat the better version of yourself.
         </div>

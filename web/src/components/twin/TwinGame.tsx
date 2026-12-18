@@ -195,7 +195,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
         </div>
 
         <div className="mt-4 max-w-[560px] space-y-2" aria-live="polite">
-          <p className={`font-display text-xl font-bold ${end ? "text-2xl" : ""}`}>{status}</p>
+          <p className={end ? "heading-2xl" : "heading-xl"}>{status}</p>
           {end && <p className="text-ink/80">{end.detail}</p>}
           {(!running || end) && (
             <button
@@ -267,7 +267,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
       {/* Settings and moves */}
       <div className="min-w-0 space-y-7">
         <section>
-          <h2 className="font-display text-xl font-bold">Time control</h2>
+          <h2 className="heading-xl">Time control</h2>
           <p className="text-sm text-ink/80">
             There&apos;s no clock. This picks which of your games and which rating your twin copies.
           </p>
@@ -286,7 +286,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
         </section>
 
         <section>
-          <h2 className="font-display text-xl font-bold">Level</h2>
+          <h2 className="heading-xl">Level</h2>
           <p className="text-sm text-ink/80">
             {info.safety_check
               ? "Twin plays at your rating, mistakes included. +100 and +200 open like you, then play like a stronger player, and a quick safety check by a chess engine stops them from playing blunders (+100) or mistakes and blunders (+200)."
@@ -317,7 +317,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
         </section>
 
         <section>
-          <h2 className="font-display text-xl font-bold">Your colour</h2>
+          <h2 className="heading-xl">Your colour</h2>
           <Choices
             value={colorChoice}
             onChange={(v) => setColorChoice(v as ColorChoice)}
@@ -343,7 +343,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
         </div>
 
         <section>
-          <h2 className="font-display text-xl font-bold">Moves</h2>
+          <h2 className="heading-xl">Moves</h2>
           <p className="mb-2 text-sm text-ink/80">
             Every twin move is labelled: <SourceBadge source="book" /> means you played this move yourself in this
             position; <SourceBadge source="maia" /> means Maia-2, an AI trained on millions of human games, picked a

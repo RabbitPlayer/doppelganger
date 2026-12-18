@@ -56,7 +56,7 @@ export function BrilliantMoves({ platform, username }: { platform: Platform; use
   if (result === null || result.status === "measuring") {
     return (
       <section className="mt-14" aria-live="polite">
-        <h2 className="font-display text-2xl font-bold">Brilliant moves</h2>
+        <h2 className="heading-2xl">Brilliant moves</h2>
         <p className="mt-1 text-ink/80">Looking for brilliant moves in your last 20 games…</p>
       </section>
     );
@@ -66,7 +66,7 @@ export function BrilliantMoves({ platform, username }: { platform: Platform; use
   const site = PLATFORM_NAMES[platform];
   return (
     <section id="brilliant-moves" className="mt-14">
-      <h2 className="font-display text-2xl font-bold">
+      <h2 className="heading-2xl">
         {result.count > 0
           ? `${result.count} brilliant ${result.count === 1 ? "move" : "moves"} in your last ${result.games} games!`
           : `No brilliant moves in your last ${result.games} games yet`}

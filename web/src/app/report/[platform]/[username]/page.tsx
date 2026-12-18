@@ -44,7 +44,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default function ReportPage({ params, searchParams }: Props) {
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-14">
-      <Link href="/" className="font-display text-lg font-bold">
+      <Link href="/" className="heading-lg">
         Doppelganger
       </Link>
       <Suspense fallback={<Loading />}>
@@ -57,7 +57,7 @@ export default function ReportPage({ params, searchParams }: Props) {
 function Loading() {
   return (
     <div className="mt-16 max-w-xl" role="status">
-      <p className="font-display text-3xl font-bold">Reading your games…</p>
+      <p className="heading-3xl">Reading your games…</p>
       <p className="mt-3 text-muted">
         We&apos;re downloading your recent games and counting your habits. Big accounts can take up to a minute. If nobody has visited for a couple of days, the server first needs
         about half a minute to wake up.
@@ -104,7 +104,7 @@ async function ReportLoader({ params, searchParams }: Pick<Props, "params" | "se
 function Problem({ title, message, hint }: { title: string; message: string; hint: string }) {
   return (
     <div className="mt-16 max-w-xl">
-      <h1 className="font-display text-3xl font-bold">{title}</h1>
+      <h1 className="heading-3xl">{title}</h1>
       <p className="mt-3 text-lg">{message}</p>
       <p className="mt-1 text-muted">{hint}</p>
       <Link href="/" className="mt-6 inline-block rounded-lg bg-ink px-5 py-3 font-semibold text-paper">
@@ -119,7 +119,7 @@ function Problem({ title, message, hint }: { title: string; message: string; hin
 function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="font-display text-2xl font-bold">{title}</h2>
+      <h2 className="heading-2xl">{title}</h2>
       {note && <p className="mt-1 text-sm text-muted">{note}</p>}
       <div className="mt-4">{children}</div>
     </section>
@@ -178,13 +178,6 @@ const WIN_HINTS: Record<string, string> = {
   abandoned: "Your opponent left the game.",
 };
 
-/** Smaller heading for long usernames, so the name stays on one line even on a phone. */
-function heroSize(name: string) {
-  if (name.length <= 10) return "text-[clamp(2.75rem,11vw,7.5rem)]";
-  if (name.length <= 16) return "text-[clamp(2rem,8vw,6rem)]";
-  return "text-[clamp(1.25rem,5.2vw,4.25rem)]";
-}
-
 function listRatings(report: Report) {
   const parts = report.ratings.map((r) => `${r.speed.toLowerCase()} ${r.rating}`);
   if (parts.length === 0) return "";
@@ -204,7 +197,7 @@ function StyleReport({ report, card }: { report: Report; card: string | null }) 
       {/* Hero: the player and their reflection */}
       <header>
         <p className="mb-3 text-muted">Style Report</p>
-        <Mirror text={player.username} className={heroSize(player.username)} />
+        <Mirror text={player.username} maxRem={5.6} />
         <p className="mt-2 max-w-2xl text-lg">
           {ratings ? `${ratings} on ${site}. ` : `On ${site}. `}
           Based on {sample.games} games from {sample.from} to {sample.to}, where you score{" "}
@@ -218,7 +211,7 @@ function StyleReport({ report, card }: { report: Report; card: string | null }) 
 
       {report.summary?.length > 0 && (
         <section className="mt-12 max-w-2xl border-l-4 border-ink pl-5">
-          <h2 className="font-display text-2xl font-bold">Your style in 3 sentences</h2>
+          <h2 className="heading-2xl">Your style in 3 sentences</h2>
           <div className="mt-3 space-y-3 text-lg leading-relaxed">
             {report.summary.map((sentence) => (
               <p key={sentence}>{sentence}</p>
@@ -229,17 +222,17 @@ function StyleReport({ report, card }: { report: Report; card: string | null }) 
 
       {report.train_first.length > 0 && (
         <section className="mt-14">
-          <h2 className="font-display text-2xl font-bold">
+          <h2 className="heading-2xl">
             Your top {report.train_first.length === 1 ? "thing" : `${report.train_first.length} things`} to train
           </h2>
           <p className="mt-1 text-ink/80">The biggest leaks in your games, most important first.</p>
           <ol className="mt-5 grid gap-6 md:grid-cols-3">
             {report.train_first.map((idea, i) => (
               <li key={idea.title} className="rounded-xl bg-ink p-5 text-paper">
-                <span className="font-display text-4xl font-extrabold text-square" aria-hidden="true">
+                <span className="font-display text-[1.75rem] leading-tight font-extrabold text-square" aria-hidden="true">
                   {i + 1}
                 </span>
-                <h3 className="mt-2 font-display text-xl font-bold">{idea.title}</h3>
+                <h3 className="mt-2 heading-lg">{idea.title}</h3>
                 <p className="mt-2 text-sm text-paper/85">{idea.why}</p>
                 <p className="mt-3 text-sm text-square">{idea.tip}</p>
               </li>
@@ -252,7 +245,7 @@ function StyleReport({ report, card }: { report: Report; card: string | null }) 
 
       <section className="mt-14 flex flex-col gap-5 rounded-2xl border-2 border-ink p-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="max-w-xl">
-          <h2 className="font-display text-2xl font-bold">Play your twin</h2>
+          <h2 className="heading-2xl">Play your twin</h2>
           <p className="mt-1 text-ink/80">
             A bot that plays your openings, move for move, then plays like a human at your rating. Beat it, then try
             the +100 and +200 versions of yourself.
@@ -275,7 +268,7 @@ function StyleReport({ report, card }: { report: Report; card: string | null }) 
       />
 
       <div className="mt-16 flex flex-wrap items-end justify-between gap-4 border-b-2 border-ink/10 pb-4">
-        <h2 className="font-display text-3xl font-bold">The details</h2>
+        <h2 className="heading-3xl">The details</h2>
         <ScoreLegend />
       </div>
       <p className="mt-4 max-w-2xl text-ink/80">
@@ -462,7 +455,7 @@ function Habit({ label, value, detail }: { label: string; value: string; detail?
     <div className="py-3 first:pt-0">
       <div className="flex items-baseline justify-between gap-4">
         <dt className="font-medium">{label}</dt>
-        <dd className="font-display text-xl font-bold">{value}</dd>
+        <dd className="heading-xl">{value}</dd>
       </div>
       {detail && <p className="mt-0.5 text-sm text-ink/80">{detail}</p>}
     </div>
@@ -474,7 +467,7 @@ function Stat({ label, value, explain }: { label: string; value: string | number
   return (
     <div>
       <dt className="text-sm text-muted">{label}</dt>
-      <dd className="font-display text-3xl font-bold">{value}</dd>
+      <dd className="heading-3xl">{value}</dd>
       <dd className="text-sm text-ink/80">{explain}</dd>
     </div>
   );
@@ -498,7 +491,7 @@ function BlunderPhases({ phases }: { phases: NonNullable<Report["engine"]>["phas
               title={`${p.blunders} blunders in ${p.moves} moves`}
               aria-hidden="true"
             />
-            <span className="text-right font-display text-lg font-bold">{p.blunder_rate_pct ?? "–"}%</span>
+            <span className="text-right heading-lg tabular-nums">{p.blunder_rate_pct ?? "–"}%</span>
           </li>
         ))}
       </ul>

@@ -44,7 +44,7 @@ export function ScoreRow({ bucket, hint }: { bucket: Bucket; hint?: string }) {
           />
         ))}
       </div>
-      <span className="text-right font-display text-lg font-bold">{score_pct ?? "–"}%</span>
+      <span className="text-right heading-lg tabular-nums">{score_pct ?? "–"}%</span>
       <span className="col-start-2 col-end-4 -mt-1 text-xs text-muted">
         {games} {games === 1 ? "game" : "games"}: {wins} won, {draws} drawn, {losses} lost
         {few ? ". Too few games to be sure." : ""}

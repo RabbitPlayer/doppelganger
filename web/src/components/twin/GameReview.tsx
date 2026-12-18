@@ -63,7 +63,7 @@ export function GameReview({ platform, username, speed, you, game, fromPly, toke
   if (state.kind === "loading") {
     return (
       <section id="game-review" className="mt-6" role="status">
-        <h2 className="font-display text-2xl font-bold">Reviewing your game…</h2>
+        <h2 className="heading-2xl">Reviewing your game…</h2>
         <p className="mt-1 text-sm text-ink/80">
           A chess engine checks every one of your moves, then your better twin looks at the ones that cost you most.
           This takes a few seconds.
@@ -78,7 +78,7 @@ export function GameReview({ platform, username, speed, you, game, fromPly, toke
   if (state.kind === "error") {
     return (
       <section id="game-review" className="mt-6">
-        <h2 className="font-display text-2xl font-bold">Game review</h2>
+        <h2 className="heading-2xl">Game review</h2>
         <p className="mt-1 text-sm">{state.message}</p>
         <button type="button" onClick={retry} className="mt-2 text-sm font-semibold underline">
           Try again
@@ -91,7 +91,7 @@ export function GameReview({ platform, username, speed, you, game, fromPly, toke
   if (review.status === "engine_failed") {
     return (
       <section id="game-review" className="mt-6">
-        <h2 className="font-display text-2xl font-bold">Game review</h2>
+        <h2 className="heading-2xl">Game review</h2>
         <p className="mt-1 text-sm">The chess engine stopped while checking your game.</p>
         <button type="button" onClick={retry} className="mt-2 text-sm font-semibold underline">
           Try again
@@ -102,7 +102,7 @@ export function GameReview({ platform, username, speed, you, game, fromPly, toke
   if (review.status === "no_engine") {
     return (
       <section id="game-review" className="mt-6">
-        <h2 className="font-display text-2xl font-bold">Game review</h2>
+        <h2 className="heading-2xl">Game review</h2>
         <p className="mt-1 text-sm">
           The review needs the chess engine (Stockfish) on the server, and it isn&apos;t installed there.
         </p>
@@ -117,7 +117,7 @@ export function GameReview({ platform, username, speed, you, game, fromPly, toke
     <section id="game-review" className="mt-6">
       {best.length > 0 && (
         <div id="best-moves" className="mb-8">
-          <h2 className="font-display text-2xl font-bold">
+          <h2 className="heading-2xl">
             {brilliant > 0
               ? `${brilliant} brilliant ${brilliant === 1 ? "move" : "moves"}!`
               : `${best.length} great ${best.length === 1 ? "move" : "moves"}`}
@@ -133,7 +133,7 @@ export function GameReview({ platform, username, speed, you, game, fromPly, toke
           </ol>
         </div>
       )}
-      <h2 className="font-display text-2xl font-bold">
+      <h2 className="heading-2xl">
         {n === 0
           ? "No big mistakes"
           : `${n} ${n === 1 ? "moment" : "moments"} where your better twin played differently`}

@@ -32,7 +32,7 @@ export function MoveList({ moves }: { moves: PlayedMove[] }) {
       <ol className="divide-y divide-ink/5 text-sm">
         {rows.map((pair, i) => (
           <li key={i} className="grid grid-cols-[2.25rem_1fr_1fr] items-center gap-x-2 px-3 py-1.5">
-            <span className="text-muted">{i + 1}.</span>
+            <span className="tabular-nums text-muted">{i + 1}.</span>
             {pair.map((move, j) => (
               <span key={j} className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 <span className="font-semibold">{move.san}</span>

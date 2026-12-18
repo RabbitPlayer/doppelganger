@@ -33,7 +33,7 @@ export function MoveMatch({ platform, username, initial }: { platform: string; u
 
   return (
     <section className="rounded-xl bg-white p-5 shadow-[0_1px_0_rgba(27,42,65,0.06)]" aria-live="polite">
-      <h2 className="font-display text-xl font-bold">How often your twin plays your move</h2>
+      <h2 className="heading-xl">How often your twin plays your move</h2>
       {quality.status === "done" ? (
         <Result q={quality} />
       ) : quality.status === "too_few_games" ? (
@@ -64,7 +64,7 @@ function Result({ q }: { q: Extract<Quality, { status: "done" }> }) {
   return (
     <>
       <p className="mt-2 flex items-baseline gap-3">
-        <span className="font-display text-5xl font-extrabold">{Math.round(q.twin_pct)}%</span>
+        <span className="font-display text-[2.5rem] leading-tight font-extrabold">{Math.round(q.twin_pct)}%</span>
         <span className="text-sm text-ink/80">of your moves matched exactly</span>
       </p>
       <p className="mt-1 text-sm text-ink/80">

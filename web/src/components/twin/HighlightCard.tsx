@@ -41,7 +41,7 @@ export function HighlightCard({ highlight, index, you, idPrefix = "highlight", c
   };
   return (
     <li className="rounded-xl border-2 border-win/30 bg-white p-4 shadow-sm" data-highlight={highlight.label}>
-      <h3 className="flex items-center gap-3 font-display text-xl font-bold">
+      <h3 className="flex items-center gap-3 heading-xl">
         <span ref={badge} className="relative inline-flex">
           <span className="rounded-full bg-win px-2.5 py-0.5 text-paper">{highlight.symbol}</span>
           {brilliant && seen && (

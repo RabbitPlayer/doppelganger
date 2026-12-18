@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default function PlayPage({ params }: Props) {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
-      <Link href="/" className="font-display text-lg font-bold">
+      <Link href="/" className="heading-lg">
         Doppelganger
       </Link>
       <Suspense fallback={<Loading />}>
@@ -39,7 +39,7 @@ export default function PlayPage({ params }: Props) {
 function Loading() {
   return (
     <div className="mt-16 max-w-xl" role="status">
-      <p className="font-display text-3xl font-bold">Building your twin…</p>
+      <p className="heading-3xl">Building your twin…</p>
       <p className="mt-3 text-muted">
         We&apos;re reading your games to learn your openings. Big accounts can take up to a minute the first time. If nobody has visited for a couple of days, the
         server first needs about half a minute to wake up.
@@ -60,7 +60,7 @@ async function PlayLoader({ params }: { params: Props["params"] }) {
   if (!result.ok || result.info.empty) {
     return (
       <div className="mt-16 max-w-xl">
-        <h1 className="font-display text-3xl font-bold">
+        <h1 className="heading-3xl">
           {result.ok ? "No games to learn from" : result.status === 404 ? "Player not found" : "We couldn't build this twin"}
         </h1>
         <p className="mt-3 text-lg">
@@ -80,7 +80,7 @@ async function PlayLoader({ params }: { params: Props["params"] }) {
     <>
       <header className="mt-8">
         <p className="text-muted">Play your twin</p>
-        <Mirror text={username} className="text-[clamp(2rem,7vw,4.5rem)]" />
+        <Mirror text={username} maxRem={3.5} />
         <p className="mt-1 max-w-2xl text-lg">
           A bot that plays like you. It plays the openings you play, using your {result.info.games} games on{" "}
           {PLATFORM_NAMES[platform]}, then plays like a human at your rating.{" "}

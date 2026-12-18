@@ -53,7 +53,7 @@ export function ShareCard({
         className="h-auto w-full rounded-xl bg-square shadow-[0_1px_0_rgba(27,42,65,0.08),0_12px_32px_-12px_rgba(27,42,65,0.35)]"
       />
       <div>
-        <h2 className="font-display text-2xl font-bold">Share your report</h2>
+        <h2 className="heading-2xl">Share your report</h2>
         <p className="mt-2 text-ink/80">
           Download this card to post on social media, or copy the link. When you paste the link in a chat, this card
           shows up as the preview.
