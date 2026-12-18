@@ -11,6 +11,10 @@ import {
   type SquareHandlerArgs,
 } from "react-chessboard";
 
+import type { RatingLabel } from "@/lib/ratings";
+
+import { BoardRating } from "./RatingMark";
+
 const PROMOTION_PIECES = [
   { piece: "q", name: "Queen", white: "♕", black: "♛" },
   { piece: "r", name: "Rook", white: "♖", black: "♜" },
@@ -41,10 +45,11 @@ type Props = {
   onMove: (from: Square, to: Square, promotion?: string) => void; // only called for a legal, complete move
   lastMove?: string; // UCI, highlighted
   arrows?: Arrow[];
+  ratings?: { square: string; label: RatingLabel }[]; // move ratings shown on these squares
 };
 
 /** A chessboard you can play on by tapping (piece, then square) or dragging, with a promotion picker. */
-export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove, arrows }: Props) {
+export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove, arrows, ratings = [] }: Props) {
   // Selection and the promotion question belong to one position: a new position clears them.
   const [selection, setSelection] = useState<{ fen: string; square: Square } | null>(null);
   const [promotionAsk, setPromotionAsk] = useState<{ fen: string; from: Square; to: Square } | null>(null);
@@ -129,6 +134,9 @@ export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove
           boardStyle: { ...BOARD_STYLE },
         }}
       />
+      {ratings.map((r) => (
+        <BoardRating key={r.square} square={r.square} label={r.label} flipped={orientation === "black"} />
+      ))}
       {promotion && (
         <div className="absolute inset-0 flex items-center justify-center rounded-[10px] bg-ink/55">
           <div className="rounded-xl bg-paper p-[min(1rem,3cqw)] text-center shadow-xl">

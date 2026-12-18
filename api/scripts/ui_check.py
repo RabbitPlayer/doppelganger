@@ -21,6 +21,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
 import chess
@@ -246,6 +247,49 @@ def check_review(b: Browser, out: Path, name: str, you: chess.Color, rng: random
     print(f"play on ok: {status!r}, the twin answered, board stayed at {pos}")
 
 
+# Live move ratings: every move in the list as [is it yours, its rating or null], and the badges on the board.
+LIST_RATINGS = ("[...document.querySelectorAll('ol.divide-y li > span:not(:first-child)')]"
+                ".map(m => [!m.querySelector('span.rounded-full'), m.querySelector('[data-rating]')?.dataset.rating ?? null])")
+BOARD_RATINGS = ("[...document.querySelectorAll('[data-board-rating]')].map(e => { const r = e.getBoundingClientRect();"
+                 " const b = e.parentElement.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2;"
+                 " const s = b.width / 8; return [e.dataset.boardRating, (x - b.left) / s, (y - b.top) / s,"
+                 " r.left >= b.left - 1 && r.right <= b.right + 1 && r.top >= b.top - 1]; })")
+
+
+def check_board_badge(b: Browser, you: chess.Color, square: int) -> bool:
+    """Your move's badge shows on the board, in the top right corner of the square you moved to."""
+    column = chess.square_file(square) if you == chess.WHITE else 7 - chess.square_file(square)
+    row = 7 - chess.square_rank(square) if you == chess.WHITE else chess.square_rank(square)
+    end = time.time() + 5
+    while time.time() < end:
+        for _label, x, y, inside in b.js(BOARD_RATINGS):
+            if abs(x - (column + 1)) < 0.4 and abs(y - row) < 0.4:
+                assert inside, "a rating badge sticks out of the board"
+                return True
+        time.sleep(0.1)
+    return False
+
+
+def check_ratings(b: Browser, badges_seen: int, my_moves: int) -> None:
+    """Every move has a rating, and the review agrees: its best moves carry the same mark in the move list, and
+    the moments it picked are inaccuracies, mistakes or blunders."""
+    b.wait_for(f"{LIST_RATINGS}.every(m => m[1])", 60)
+    ratings = b.js(LIST_RATINGS)
+    print(f"move ratings: {len(ratings)} of {len(ratings)} moves; your badge seen on the board after {badges_seen} of {my_moves} moves")
+    print("  yours:", dict(Counter(r for mine, r in ratings if mine)), "twin:", dict(Counter(r for mine, r in ratings if not mine)))
+    assert badges_seen >= 0.8 * my_moves, "the badge on the board was often missing"
+    b.wait_for(REVIEW_HEADING, 90)
+    best = b.js("[...document.querySelectorAll('#best-moves [data-highlight]')].map(e => e.dataset.highlight)")
+    live = [r for mine, r in ratings if mine and r in ("brilliant", "great")]
+    assert best == live, f"the review celebrates {best}, the live ratings said {live}"
+    mine = [r for is_mine, r in ratings if is_mine]
+    moments = b.js("[...document.querySelectorAll('#game-review li[id^=moment-] h3')].map(h => h.textContent)")
+    for title in moments:
+        rating = mine[int(title.split()[-1]) - 1]
+        assert rating in ("inaccuracy", "mistake", "blunder"), f"{title} is a review moment but was rated {rating}"
+    print(f"  the review agrees: {len(best)} best moves and {len(moments)} moments have matching marks")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("platform")
@@ -260,6 +304,8 @@ def main() -> None:
                         help="resign (two taps) after your N-th move instead of playing to the end")
     parser.add_argument("--smart", action="store_true",
                         help="your side looks three moves ahead and likes pushing pawns (to reach a promotion)")
+    parser.add_argument("--ratings", action="store_true",
+                        help="turn on 'Show move ratings' and check the marks, the badges and that the review agrees")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # sentences contain "→"
     args.out.mkdir(parents=True, exist_ok=True)
@@ -283,13 +329,17 @@ def main() -> None:
 
         if args.black:
             b.click_button("Black")
+        assert b.js(f"{BOARD_RATINGS}.length") == 0 and b.js("document.querySelector('[role=switch]').ariaChecked") == "false", \
+            "move ratings must be off at the start"
+        if args.ratings:
+            b.js("document.querySelector('[role=switch]').click()")
         b.click_button("Start game")
         # Bring the board into view once; after that, the page must not move it (taps don't scroll).
         b.js(f"window.scrollTo(0, Math.max(0, window.scrollY + {BOARD_POS}[1] - 10))")
         time.sleep(0.3)
         start_pos = b.js(BOARD_POS)
         moved: list[tuple[int, list[float]]] = []
-        my_moves = promotions = 0
+        my_moves = promotions = badges_seen = 0
         while True:
             status = b.wait_for(f"(() => {{ const s = {STATUS}; return s.includes('Your move') || s.includes('Checkmate')"
                                 " || s.includes('Draw') || s.includes('resigned') ? s : ''; })()")
@@ -320,6 +370,9 @@ def main() -> None:
             # Wait for the twin's reply (a new badge) unless our move ended the game.
             b.wait_for(f"{TWIN_BADGES} > {before} || /Checkmate|Draw/.test({STATUS})", 30)
             time.sleep(0.3)
+            if args.ratings:
+                # (gone when the twin just took the piece there: then that square has the twin's badge)
+                badges_seen += check_board_badge(b, you, move.to_square)
             pos = b.js(BOARD_POS)
             if pos != start_pos:
                 moved.append((my_moves, pos))
@@ -335,6 +388,8 @@ def main() -> None:
                   f"{moved[0][0]} it was at {moved[0][1]}")
             raise SystemExit(1)
         print(f"board stayed at {start_pos} (x, y on screen) after every move")
+        if args.ratings:
+            check_ratings(b, badges_seen, my_moves)
         check_review(b, args.out, name, you, rng, args.smart, args.phone)
     finally:
         b.close()

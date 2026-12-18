@@ -4,13 +4,16 @@ import { Chess, DEFAULT_POSITION, type Square } from "chess.js";
 import { useMemo, useRef, useState } from "react";
 
 import { type GameEnd, gameEnd, resigned } from "@/lib/gameEnd";
+import { type RatingLabel, RATINGS } from "@/lib/ratings";
 import type { LevelKey, TwinInfo, TwinMove } from "@/lib/twin";
 
 import { GameReview } from "./GameReview";
 import { MoveList, type PlayedMove } from "./MoveList";
 import { MoveMatch } from "./MoveMatch";
 import { PlayBoard } from "./PlayBoard";
+import { RatingMark } from "./RatingMark";
 import { SourceBadge } from "./SourceBadge";
+import { useMoveRatings } from "./useMoveRatings";
 
 type Side = "w" | "b";
 type ColorChoice = "white" | "black" | "random";
@@ -60,6 +63,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
   const [fromPly, setFromPly] = useState(0); // after "play on": where the new part of the game starts
   const [resignAsk, setResignAsk] = useState(false); // Resign needs a second tap
   const resignTimer = useRef<ReturnType<typeof setTimeout> | null>(null); // only the newest ask may time out
+  const [showRatings, setShowRatings] = useState(false); // live move ratings: off unless you ask for them
   const boardBox = useRef<HTMLDivElement>(null);
 
   const speedInfo = info.speeds.find((s) => s.speed === speed) ?? info.speeds[0];
@@ -165,6 +169,22 @@ export function TwinGame({ info }: { info: TwinInfo }) {
     if (!over) void askTwin(gameId.current, running, token);
   }
 
+  const { labels, unavailable: noRatings } = useMoveRatings(showRatings, {
+    platform,
+    username,
+    speed: running?.speed ?? speed,
+    moves: moves.map((m) => m.uci),
+    token,
+  });
+  // On the board: the last two moves, yours and the twin's (only the newer one if they went to the same square).
+  const onBoard = new Map<string, RatingLabel>();
+  for (let ply = Math.max(0, moves.length - 2); ply < moves.length; ply++) {
+    const square = moves[ply].uci.slice(2, 4);
+    const label = labels[ply];
+    if (label) onBoard.set(square, label);
+    else onBoard.delete(square);
+  }
+
   const lastTwinMove = [...moves].reverse().find((m) => m.by === "twin");
   const status = !running
     ? "Press Start game, or change the settings first."
@@ -191,6 +211,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
             canMove={yourTurn}
             onMove={play}
             lastMove={moves.at(-1)?.uci}
+            ratings={[...onBoard].map(([square, label]) => ({ square, label }))}
           />
         </div>
 
@@ -242,6 +263,8 @@ export function TwinGame({ info }: { info: TwinInfo }) {
             </div>
           )}
         </div>
+
+        <RatingsSwitch on={showRatings} onChange={setShowRatings} unavailable={noRatings} />
 
         {running && end && (
           <div className="max-w-[560px]">
@@ -349,9 +372,54 @@ export function TwinGame({ info }: { info: TwinInfo }) {
             position; <SourceBadge source="maia" /> means Maia-2, an AI trained on millions of human games, picked a
             move a player of your rating would make.
           </p>
-          <MoveList moves={moves} />
+          <MoveList moves={moves} ratings={labels} />
         </section>
       </div>
+    </div>
+  );
+}
+
+/** "Show move ratings": a switch, and what each mark means while it's on. */
+function RatingsSwitch({
+  on,
+  onChange,
+  unavailable,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  unavailable: boolean;
+}) {
+  return (
+    <div className="mt-6 max-w-[560px]" id="move-ratings">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        onClick={() => onChange(!on)}
+        className="flex items-center gap-3 font-semibold"
+      >
+        <span className={`flex h-7 w-12 items-center rounded-full p-1 transition-colors ${on ? "bg-win" : "bg-muted"}`}>
+          <span className={`size-5 rounded-full bg-paper transition-transform ${on ? "translate-x-5" : ""}`} />
+        </span>
+        Show move ratings
+      </button>
+      <p className="mt-1 text-sm text-ink/80">
+        {unavailable
+          ? "Move ratings need the chess engine, and it isn't running on the server right now."
+          : "After every move, yours and your twin's, a chess engine says how good it was. It never shows a better move."}
+      </p>
+      {on && !unavailable && (
+        <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+          {Object.entries(RATINGS).map(([label, { name, meaning }]) => (
+            <li key={label} className="grid grid-cols-[1.5rem_1fr]">
+              <RatingMark label={label as RatingLabel} />
+              <span>
+                <strong>{name}</strong>: {meaning}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
