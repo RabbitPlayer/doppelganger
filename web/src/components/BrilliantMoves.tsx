@@ -10,6 +10,7 @@ import type { Highlight } from "@/lib/review";
 
 import { useLang, useT } from "./Language";
 import { BRILLIANT_READY } from "./ShareCard";
+import { SoundButton } from "./SoundButton";
 import { HighlightCard } from "./twin/HighlightCard";
 
 const POLL_MS = 3000;
@@ -77,17 +78,20 @@ export function BrilliantMoves({ platform, username }: { platform: Platform; use
   const site = PLATFORM_NAMES[platform];
   return (
     <section id="brilliant-moves" className="mt-14">
-      <h2 className="heading-2xl">
-        {result.count > 0
-          ? t(
-              `${result.count} brilliant ${result.count === 1 ? "move" : "moves"} in your last ${result.games} games!`,
-              `${result.count} ${plural(result.count, "блестящий ход", "блестящих хода", "блестящих ходов")}! Проверено: ${gamesRu(result.games)}`,
-            )
-          : t(
-              `No brilliant moves in your last ${result.games} games yet`,
-              `Блестящих ходов пока нет. Проверено: ${gamesRu(result.games)}`,
-            )}
-      </h2>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="heading-2xl">
+          {result.count > 0
+            ? t(
+                `${result.count} brilliant ${result.count === 1 ? "move" : "moves"} in your last ${result.games} games!`,
+                `${result.count} ${plural(result.count, "блестящий ход", "блестящих хода", "блестящих ходов")}! Проверено: ${gamesRu(result.games)}`,
+              )
+            : t(
+                `No brilliant moves in your last ${result.games} games yet`,
+                `Блестящих ходов пока нет. Проверено: ${gamesRu(result.games)}`,
+              )}
+        </h2>
+        {result.count > 0 && <SoundButton />}
+      </div>
       <p className="mt-1 max-w-2xl text-ink/80">
         {t(
           "A brilliant move (!!) offers material, like a piece the other side can take, and is still the best move: one that few players at your rating would find. They're rare: in our tests, a player rated about 1800 made one every 20 to 30 games.",

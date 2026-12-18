@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { withLang } from "@/lib/i18n";
 import { type Moment, pawns, type TryResult } from "@/lib/review";
+import { moveSound, playSound } from "@/lib/sounds";
 
 import { useLang, useT } from "../Language";
 import { PlayBoard } from "./PlayBoard";
@@ -44,7 +45,7 @@ export function MomentCard({ moment, index, platform, username, you, onPlayOn }:
   async function tryMove(from: Square, to: Square, promotion?: string) {
     const uci = `${from}${to}${promotion ?? ""}`;
     const board = new Chess(moment.fen);
-    board.move({ from, to, promotion });
+    playSound(moveSound(board.move({ from, to, promotion }).san));
     const fen = board.fen();
     setMode({ kind: "checking", fen, uci });
     setError(null);

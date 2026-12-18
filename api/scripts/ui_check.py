@@ -306,6 +306,26 @@ BOARD_RATINGS = ("[...document.querySelectorAll('[data-board-rating]')].map(e =>
                  " r.left >= b.left - 1 && r.right <= b.right + 1 && r.top >= b.top - 1]; })")
 
 
+# Writes down every sound the page makes, recognised by a pitch only that sound has (see web/src/lib/sounds.ts).
+RECORD_SOUNDS = ("window.heard = []; { const names = {330: 'move', 260: 'capture', 587.3: 'check', 1174.7: 'great',"
+                 " 1318.5: 'brilliant', 523.3: 'win'}; const set = AudioParam.prototype.setValueAtTime;"
+                 " AudioParam.prototype.setValueAtTime = function (value, time) {"
+                 " if (names[value]) window.heard.push(names[value]); return set.call(this, value, time); }; }")
+MOVE_LIST = "[...document.querySelectorAll('ol.divide-y li > span:not(:first-child) > span:first-child')].map(e => e.textContent)"
+
+
+def check_sounds(b: Browser, you_won: bool) -> None:
+    """Every move made its own sound, in order, and only a win has the win sound. (Chimes: only with ratings on.)"""
+    heard = b.js("window.heard")
+    expected = ["check" if san[-1] in "+#" else "capture" if "x" in san else "move" for san in b.js(MOVE_LIST)]
+    if you_won:
+        last = b.js(MOVE_LIST)[-1]
+        expected[-1:] = ["capture" if "x" in last else "move", "win"]
+    moves = [sound for sound in heard if sound not in ("great", "brilliant")]
+    assert moves == expected, f"sounds: heard {moves}, expected {expected}"
+    print(f"sounds: every one of the {len(b.js(MOVE_LIST))} moves was heard {dict(Counter(heard))}")
+
+
 def check_board_badge(b: Browser, you: chess.Color, square: int) -> bool:
     """Your move's badge shows on the board, in the top right corner of the square you moved to."""
     column = chess.square_file(square) if you == chess.WHITE else 7 - chess.square_file(square)
@@ -373,6 +393,8 @@ def main() -> None:
         else:
             b.send("Emulation.setDeviceMetricsOverride", width=1280, height=900, deviceScaleFactor=1, mobile=False)
         b.send("Network.setCookie", name="lang", value=LANG, url=args.site)  # as the RU / EN switch does
+        b.send("Page.enable")  # or the next line does nothing
+        b.send("Page.addScriptToEvaluateOnNewDocument", source=RECORD_SOUNDS)
         b.send("Page.navigate", url=f"{args.site}/play/{args.platform}/{args.username}")
         # The page streams in: wait until the button is on screen, not just in the page's hidden part.
         b.wait_for(f"[...document.querySelectorAll('button')].some(b => b.textContent.trim() === '{say('Start game')}'"
@@ -394,6 +416,8 @@ def main() -> None:
             "move ratings must be off at the start"
         if args.ratings:
             b.js("document.querySelector('[role=switch]').click()")
+        for kind in ("mousePressed", "mouseReleased"):  # a real tap: browsers allow no sound before the first one
+            b.send("Input.dispatchMouseEvent", type=kind, x=2, y=2, button="left", clickCount=1)
         b.click_button(say("Start game"))
         # Bring the board into view once; after that, the page must not move it (taps don't scroll).
         b.js(f"window.scrollTo(0, Math.max(0, window.scrollY + {BOARD_POS}[1] - 10))")
@@ -450,6 +474,7 @@ def main() -> None:
                   f"{moved[0][0]} it was at {moved[0][1]}")
             raise SystemExit(1)
         print(f"board stayed at {start_pos} (x, y on screen) after every move")
+        check_sounds(b, you_won=status in ("Checkmate. You beat your twin!", "Мат. Победа над двойником!"))
         if args.ratings:
             check_ratings(b, badges_seen, my_moves)
         check_review(b, args.username, args.out, name, you, rng, args.smart, args.phone)

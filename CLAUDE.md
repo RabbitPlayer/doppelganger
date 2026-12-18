@@ -244,12 +244,20 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   - Checks: 229 pytest tests; `ui_check.py` in both languages; all Russian pages fit on desktop and 390 px phone with no
     English left; English reports for 34 saved accounts unchanged except that first sentence.
   - The founder's check list (private page with all 502 texts and screenshots): claude.ai artifact "Doppelganger in Russian".
+- Sounds (founder's request, built 2026-12-18 on the branch `sounds`, which sits on top of `russian`; **not live**: the founder
+  listens first): `web/src/lib/sounds.ts` makes all of them in code (Web Audio; no files, nothing from other sites): move, capture,
+  check, great, brilliant (0.74 s, with the sparks), win. Every move taps; the chimes are only for *your* great / brilliant
+  moves: live when move ratings are on, and when their card comes into view (review, report). A blunder only has the ordinary tap
+  of its move; draws and losses have no end sound. `SoundButton.tsx` (🔊 / 🔇, under the board and at the report's brilliant
+  moves) is remembered in the browser (`localStorage` key `sounds`), on by default, quiet (`VOLUME`). Browsers allow no sound
+  before the first tap. Tests: `npm test` in `web/` (Node's own test runner, no package); `ui_check.py` listens too: every
+  move in the game must have made its own sound.
 
 ### Next steps (in order)
 
 0. **Finish session 7**: Russian is built on the branch `russian`. The founder checks the text -> put in the corrections ->
    merge to main -> `deploy_space.py` first, then push (a push to main puts the website live) -> check the live site in
-   EN and RU, desktop and phone.
+   EN and RU, desktop and phone. Then the same for `sounds`, once the founder has listened (or both together).
    - Small bug found 2026-12-18, not fixed: the move-match cache file name (`quality_file` in `app/twin/evaluate.py`)
      is built from the username before any check, and `GET /twin/{site}/{user}/quality` doesn't check `USERNAME_RE`
      (the brilliant-move endpoint does). Fix test-first like `test_brilliant_moves_endpoint`.
@@ -330,7 +338,7 @@ See `README.md`. Backend: `api\.venv\Scripts\python -m uvicorn app.main:app --po
 restart it after changing Python code, since `--reload` can hang on Windows).
 Website: `npm run dev` (from `web/`). The website reads the backend address from `API_URL`
 (default `http://127.0.0.1:8000`).
-Tests: `api\.venv\Scripts\python -m pytest` (from `api/`). Move-match report:
+Tests: `api\.venv\Scripts\python -m pytest` (from `api/`) and `npm test` (from `web/`, the sounds). Move-match report:
 `api\.venv\Scripts\python -m app.twin.evaluate chesscom:Gamersweez lichess:imoglosing --doc ../docs/twin-quality.md`.
 Level strength (bot vs bot): `api\.venv\Scripts\python scripts/level_match.py chesscom Gamersweez --games 30`
 (`--compare ladder` for +100 vs Twin and +200 vs +100). Add `--levels` to the move-match command to measure

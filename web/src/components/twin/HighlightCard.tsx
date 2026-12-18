@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { Highlight } from "@/lib/review";
+import { playSound, ratingSound } from "@/lib/sounds";
 
 import { useT } from "../Language";
 import { PlayBoard } from "./PlayBoard";
@@ -17,7 +18,7 @@ type Props = {
   children?: React.ReactNode; // extra lines under the sentence (the report links to the game)
 };
 
-/** One of your best moves in the review: Brilliant !! (with a short celebration) or Great !. */
+/** One of your best moves in the review: Brilliant !! (with a short celebration) or Great !. Both with a chime. */
 export function HighlightCard({ highlight, index, you, idPrefix = "highlight", children }: Props) {
   const t = useT();
   const brilliant = highlight.label === "brilliant";
@@ -26,16 +27,18 @@ export function HighlightCard({ highlight, index, you, idPrefix = "highlight", c
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     const element = badge.current;
-    if (!brilliant || !element) return;
+    if (!element) return;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting)) {
         setSeen(true);
+        const chime = ratingSound(highlight.label);
+        if (chime) playSound(chime);
         observer.disconnect();
       }
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [brilliant]);
+  }, [highlight.label]);
   const arrow = {
     startSquare: highlight.uci.slice(0, 2),
     endSquare: highlight.uci.slice(2, 4),

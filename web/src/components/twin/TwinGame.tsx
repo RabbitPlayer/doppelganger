@@ -8,9 +8,11 @@ import { gameInProgress } from "@/lib/gameInProgress";
 import { gamesRu, plural, withLang } from "@/lib/i18n";
 import { levelName, speedName } from "@/lib/labels";
 import { type RatingLabel, RATINGS } from "@/lib/ratings";
+import { moveSound, playSound, ratingSound, wakeSounds } from "@/lib/sounds";
 import type { LevelKey, TwinInfo, TwinMove } from "@/lib/twin";
 
 import { useLang, useT } from "../Language";
+import { SoundButton } from "../SoundButton";
 import { GameReview } from "./GameReview";
 import { MoveList, type PlayedMove } from "./MoveList";
 import { MoveMatch } from "./MoveMatch";
@@ -38,6 +40,12 @@ function now() {
 function pickSide(choice: ColorChoice): Side {
   if (choice === "random") return Math.random() < 0.5 ? "w" : "b";
   return choice === "white" ? "w" : "b";
+}
+/** The sound of a move, and the win sound right after the move that beats the twin. */
+function soundOf(san: string, end: GameEnd | null) {
+  const won = end?.winner === "you";
+  playSound(moveSound(won ? san.replace("#", "") : san)); // mate: the win sound takes the place of the check notes
+  if (won) playSound("win", 0.15);
 }
 function scrollToTop(element: HTMLElement | null) {
   if (!element) return;
@@ -70,6 +78,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
   const [resignAsk, setResignAsk] = useState(false); // Resign needs a second tap
   const resignTimer = useRef<ReturnType<typeof setTimeout> | null>(null); // only the newest ask may time out
   const [showRatings, setShowRatings] = useState(false); // live move ratings: off unless you ask for them
+  const chimed = useRef(new Set<string>()); // moves that already had their chime
   const boardBox = useRef<HTMLDivElement>(null);
 
   const speedInfo = info.speeds.find((s) => s.speed === speed) ?? info.speeds[0];
@@ -112,7 +121,9 @@ export function TwinGame({ info }: { info: TwinInfo }) {
       setMoves((prev) => [...prev, { san: move.san, uci: move.lan, by: "twin", source: twin.source, detail: twin.detail }]);
       setToken(twin.token);
       setFen(chessRef.current.fen());
-      setEnd(gameEnd(chessRef.current, game.you, t));
+      const over = gameEnd(chessRef.current, game.you, t);
+      setEnd(over);
+      soundOf(move.san, over);
     } catch (err) {
       if (id === gameId.current) setError(err instanceof Error ? err.message : noMove);
     } finally {
@@ -121,6 +132,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
   }
 
   function newGame() {
+    wakeSounds();
     gameId.current += 1;
     chessRef.current = new Chess();
     const side = pickSide(colorChoice);
@@ -182,6 +194,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
     setFen(chess.fen());
     const over = gameEnd(chess, running.you, t);
     setEnd(over);
+    soundOf(move.san, over);
     if (!over) void askTwin(gameId.current, running, token);
   }
 
@@ -192,6 +205,17 @@ export function TwinGame({ info }: { info: TwinInfo }) {
     moves: moves.map((m) => m.uci),
     token,
   });
+  // Your newest move turned out brilliant or great: a chime, once. (After the game, the review's cards do it.)
+  const yourPly = moves.findLastIndex((m) => m.by === "you");
+  const yourRating = yourPly >= fromPly && !end ? labels[yourPly] : null;
+  useEffect(() => {
+    const chime = yourRating && ratingSound(yourRating);
+    const key = `${round}:${yourPly}`;
+    if (!chime || chimed.current.has(key)) return;
+    chimed.current.add(key);
+    playSound(chime);
+  }, [yourRating, yourPly, round]);
+
   // On the board: the last two moves, yours and the twin's (only the newer one if they went to the same square).
   const onBoard = new Map<string, RatingLabel>();
   for (let ply = Math.max(0, moves.length - 2); ply < moves.length; ply++) {
@@ -235,7 +259,10 @@ export function TwinGame({ info }: { info: TwinInfo }) {
         </div>
 
         <div className="mt-4 max-w-[560px] space-y-2" aria-live="polite">
-          <p className={end ? "heading-2xl" : "heading-xl"}>{status}</p>
+          <div className="flex items-start justify-between gap-3">
+            <p className={end ? "heading-2xl" : "heading-xl"}>{status}</p>
+            <SoundButton />
+          </div>
           {end && <p className="text-ink/80">{end.detail}</p>}
           {(!running || end) && (
             <button
