@@ -87,6 +87,12 @@ def _check_platform(platform: str) -> None:
         raise HTTPException(404, "Platform must be 'lichess' or 'chesscom'.")
 
 
+def _check_username(username: str) -> None:
+    """For answers that come from a saved file without importing games (the import checks the name itself)."""
+    if not USERNAME_RE.match(username):
+        raise HTTPException(404, t("Unknown player.", "Неизвестный игрок."))
+
+
 @app.get("/health")
 def health():
     return {"ok": True}
@@ -108,8 +114,7 @@ def report(platform: str, username: str):
 def report_brilliant(platform: str, username: str):
     """Brilliant moves (!!) in the player's newest games; looked for in the background, saved for a day."""
     _check_platform(platform)
-    if not USERNAME_RE.match(username):
-        raise HTTPException(404, t("Unknown player.", "Неизвестный игрок."))
+    _check_username(username)
     return twin_service.brilliant(platform, username)
 
 
@@ -129,6 +134,7 @@ def twin_info(platform: str, username: str):
 def twin_quality(platform: str, username: str):
     """Move-match %: how often the twin picks the move this player actually played."""
     _check_platform(platform)
+    _check_username(username)
     return twin_service.quality(platform, username)
 
 

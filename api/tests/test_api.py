@@ -1,3 +1,7 @@
+import json
+import time
+from urllib.parse import quote
+
 import chess
 import pytest
 from fastapi.testclient import TestClient
@@ -173,6 +177,48 @@ def test_move_match_is_measured_and_saved(monkeypatch, tmp_path):
     assert client.get("/twin/lichess/tester/quality").json()["status"] == "done"  # saved for a day
 
 
+# Names that could point at another file: the username becomes part of the saved result's file name.
+BAD_NAMES = ["x\\..\\..\\outside", "x/../../outside", "..", "a", "a" * 31, "tester\n", "te ster", "a\0b", ""]
+
+
+def test_move_match_of_a_strange_name_never_reads_outside_the_cache(monkeypatch, tmp_path):
+    import app.twin.evaluate as evaluate
+
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (tmp_path / "outside.json").write_text(json.dumps({"measured_at": time.time(), "private": "secret"}))
+    monkeypatch.setattr(evaluate, "CACHE_DIR", cache)
+    monkeypatch.setattr(main, "twin_service", TwinService(load_games=fake_load, maia=FakeMaia(), background=False))
+    client = TestClient(main.app)
+    for name in filter(None, BAD_NAMES):
+        response = client.get(f"/twin/lichess/{quote(name, safe='')}/quality")
+        assert response.status_code == 404, repr(name)
+        assert "secret" not in response.text
+    assert client.get("/twin/lichess/Some_Player-1/quality").json() == {"status": "not_started"}
+
+
+@pytest.mark.parametrize("name", BAD_NAMES)
+def test_a_strange_name_never_becomes_a_result_file_name(name):
+    from app.twin.brilliant import brilliant_file
+    from app.twin.evaluate import quality_file
+
+    for file_name in (quality_file, brilliant_file):
+        with pytest.raises(ValueError):
+            file_name("lichess", name)
+
+
+@pytest.mark.parametrize("name", BAD_NAMES)
+def test_games_of_a_strange_name_are_never_asked_for(monkeypatch, tmp_path, name):
+    import app.importers as importers
+
+    asked = []
+    monkeypatch.setattr(importers, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(importers, "fetch_lichess", lambda username: asked.append(username) or [])
+    with pytest.raises(PlayerNotFound):
+        importers.load_games("lichess", name)
+    assert asked == []
+
+
 # The after-game review.
 REVIEW_SANS = "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6".split()
 F48 = "2k5/p5R1/Pp3n2/1PP5/3K4/7p/8/8 w - - 0 48"
@@ -309,4 +355,5 @@ def test_brilliant_moves_endpoint(client):
     # the test service has no engine: the report just leaves the count out
     assert client.get("/report/lichess/tester/brilliant").json() == {"status": "no_engine"}
     assert client.get("/report/lichess/..%5Cx/brilliant").status_code == 404  # never a file name it didn't check
+    assert client.get("/report/lichess/tester%0A/brilliant").status_code == 404  # nor a line break at the end
     assert client.get("/report/elsewhere/tester/brilliant").status_code == 404

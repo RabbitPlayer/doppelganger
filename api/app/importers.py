@@ -24,7 +24,7 @@ CACHE_DIR = Path(__file__).resolve().parent.parent / "cache"
 CACHE_SECONDS = 60 * 60  # reuse a download for one hour
 MAX_GAMES = 1000  # newest games only, keeps the first look fast
 
-USERNAME_RE = re.compile(r"^[A-Za-z0-9_-]{2,30}$")
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_-]{2,30}\Z")  # \Z, not $: $ also lets a line break at the end through
 
 
 class PlayerNotFound(Exception):

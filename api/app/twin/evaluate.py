@@ -27,7 +27,7 @@ from pathlib import Path
 
 import chess
 
-from ..importers import CACHE_DIR, Game, load_games
+from ..importers import CACHE_DIR, USERNAME_RE, Game, load_games
 from .book import OpeningBook, build_book
 from .maia import MoveModel, model_type
 from .player import GUARD_KIND, LEVEL_NAMES, LEVELS, MIN_MAIA_PROB, MoveJudge, guard, rating_for
@@ -227,6 +227,8 @@ def _day(t: int) -> str:
 
 
 def quality_file(platform: str, username: str) -> Path:
+    if not USERNAME_RE.match(username):  # the name becomes part of a file name
+        raise ValueError("bad username")
     return CACHE_DIR / f"quality-{platform}-{username.lower()}.json"
 
 
