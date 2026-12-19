@@ -27,6 +27,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Not for our own data routes, Next.js files, the icon, or the card picture (it gets its language as ?lang=).
-  matcher: ["/((?!api/|_next/|favicon.ico|report/[^/]+/[^/]+/card).*)"],
+  // Not for our own data routes, Next.js files, the icon, the chess pieces, or the card picture (it gets its language
+  // as ?lang=).
+  matcher: ["/((?!api/|_next/|favicon.ico|pieces/|report/[^/]+/[^/]+/card).*)"],
 };

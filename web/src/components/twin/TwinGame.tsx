@@ -465,6 +465,7 @@ function RatingsSwitch({
       <button
         type="button"
         role="switch"
+        data-switch="ratings" // for the browser check: the Look panel has a switch too
         aria-checked={on}
         onClick={() => onChange(!on)}
         className="flex items-center gap-3 font-semibold"

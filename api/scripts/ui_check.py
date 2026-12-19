@@ -172,6 +172,10 @@ def read_board(b: Browser, you: chess.Color, board_id: str = "twin-board") -> ch
     """The position on screen, from the piece ids (e.g. twin-board-piece-wP-e2). No castling rights,
     so every move we pick from it is also legal in the real game."""
     ids = b.js(f"[...document.querySelectorAll('[id^=\"{board_id}-piece-\"]')].map(e => e.id)")
+    sizes = b.js(f"(() => {{ const q = document.getElementById('{board_id}-square-a1').getBoundingClientRect().width;"
+                 f" return [...document.querySelectorAll('[id^=\"{board_id}-piece-\"] .piece')].map(e => e.getBoundingClientRect())"
+                 " .map(r => Math.min(r.width, r.height) / q); })()")
+    assert len(sizes) == len(ids) and all(0.95 < s < 1.05 for s in sizes), f"pieces aren't drawn as big as a square: {sizes}"
     board = chess.Board(None)
     for element_id in ids:
         piece_code, square = element_id.split("-")[-2:]
@@ -402,7 +406,7 @@ def main() -> None:
                    " && b.offsetParent !== null)")
         # A button on screen does nothing until the page's code has loaded and React has taken it over.
         seen = time.time()
-        b.wait_for("(() => { const s = [...document.querySelectorAll('[role=switch]')].find(e => e.offsetParent !== null);"
+        b.wait_for("(() => { const s = [...document.querySelectorAll('[data-switch=ratings]')].find(e => e.offsetParent !== null);"
                    " return !!s && Object.keys(s).some(k => k.startsWith('__reactProps')); })()", 30)
         print(f"buttons work {time.time() - seen:.1f} s after they appear")
         width = b.js("[document.documentElement.scrollWidth, window.innerWidth]")
@@ -413,10 +417,10 @@ def main() -> None:
 
         if args.black:
             b.click_button(say("Black"))
-        assert b.js(f"{BOARD_RATINGS}.length") == 0 and b.js("document.querySelector('[role=switch]').ariaChecked") == "false", \
+        assert b.js(f"{BOARD_RATINGS}.length") == 0 and b.js("document.querySelector('[data-switch=ratings]').ariaChecked") == "false", \
             "move ratings must be off at the start"
         if args.ratings:
-            b.js("document.querySelector('[role=switch]').click()")
+            b.js("document.querySelector('[data-switch=ratings]').click()")
         for kind in ("mousePressed", "mouseReleased"):  # a real tap: browsers allow no sound before the first one
             b.send("Input.dispatchMouseEvent", type=kind, x=2, y=2, button="left", clickCount=1)
         b.click_button(say("Start game"))

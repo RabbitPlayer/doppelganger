@@ -4,6 +4,7 @@ import "../globals.css";
 
 import { LanguageProvider } from "@/components/Language";
 import { LANGS } from "@/lib/i18n";
+import { LOOK_SCRIPT } from "@/lib/look";
 import { getLang, getT } from "@/lib/serverLang";
 
 // Both fonts have full Russian (Cyrillic) letters. Headings and the logo: Unbounded. Body text: Onest.
@@ -34,7 +35,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
   const lang = await getLang();
   return (
-    <html lang={lang} className={`${unbounded.variable} ${onest.variable} h-full antialiased`}>
+    // suppressHydrationWarning: the script below adds the saved look to <html> before React starts
+    <html lang={lang} className={`${unbounded.variable} ${onest.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: LOOK_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col font-sans">
         <LanguageProvider lang={lang}>{children}</LanguageProvider>
       </body>

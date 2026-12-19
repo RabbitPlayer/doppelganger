@@ -1,0 +1,130 @@
+/* Looks: board colours, piece sets and themes. lib/look.ts picks them with data-board / data-pieces / data-theme on
+   <html>. The picker's little samples carry the same attributes, so each sample shows its own colours. */
+
+/* ---- Board colours ----
+   light, dark: the squares. label: file and rank letters (on light squares the dark colour, on dark ones the light).
+   from, to, ring: the last move: the square it left, the square it reached, and a frame around that one.
+   selected: the piece you tapped. dot: where it can go. check: the king in check. */
+:root,
+[data-board="mist"] {
+  --board-light: #dfe5ec;
+  --board-dark: #8197b1;
+  --board-label-on-light: #566f8c;
+  --board-label-on-dark: #f3f5f7;
+  --board-from: rgb(37 99 201 / 0.3);
+  --board-to: rgb(37 99 201 / 0.42);
+  --board-ring: #1d4fa3;
+  --board-selected: rgb(37 99 201 / 0.5);
+  --board-dot: rgb(27 42 65 / 0.38);
+  --board-check: rgb(217 72 15 / 0.85);
+  --board-shadow: 0 12px 32px -12px rgb(27 42 65 / 0.45);
+}
+[data-board="walnut"] {
+  --board-light: #ecdcc0;
+  --board-dark: #ae8159;
+  --board-label-on-light: #84582f;
+  --board-label-on-dark: #fff5e2;
+  --board-from: rgb(47 125 92 / 0.34);
+  --board-to: rgb(47 125 92 / 0.5);
+  --board-ring: #17573c;
+  --board-selected: rgb(47 125 92 / 0.6);
+  --board-dot: rgb(58 34 14 / 0.4);
+  --board-check: rgb(200 40 20 / 0.85);
+  --board-shadow: 0 12px 32px -12px rgb(72 44 18 / 0.55);
+}
+[data-board="sage"] {
+  --board-light: #e9ece2;
+  --board-dark: #8fa393;
+  --board-label-on-light: #5b7161;
+  --board-label-on-dark: #fafcf6;
+  --board-from: rgb(196 138 20 / 0.36);
+  --board-to: rgb(196 138 20 / 0.54);
+  --board-ring: #8a5a00;
+  --board-selected: rgb(196 138 20 / 0.62);
+  --board-dot: rgb(30 48 36 / 0.36);
+  --board-check: rgb(205 55 25 / 0.85);
+  --board-shadow: 0 12px 32px -12px rgb(36 56 42 / 0.5);
+}
+[data-board="plum"] {
+  --board-light: #ece3ee;
+  --board-dark: #a48bb2;
+  --board-label-on-light: #74567f;
+  --board-label-on-dark: #fdf8ff;
+  --board-from: rgb(224 160 32 / 0.36);
+  --board-to: rgb(224 160 32 / 0.55);
+  --board-ring: #95600a;
+  --board-selected: rgb(224 160 32 / 0.65);
+  --board-dot: rgb(54 30 66 / 0.38);
+  --board-check: rgb(210 40 50 / 0.85);
+  --board-shadow: 0 12px 32px -12px rgb(60 34 74 / 0.5);
+}
+[data-board="slate"] {
+  --board-light: #c9ccd1;
+  --board-dark: #868b94;
+  --board-label-on-light: #4b5058;
+  --board-label-on-dark: #ffffff;
+  --board-from: rgb(14 148 136 / 0.34);
+  --board-to: rgb(14 148 136 / 0.5);
+  --board-ring: #0b5f58;
+  --board-selected: rgb(14 148 136 / 0.6);
+  --board-dot: rgb(20 22 26 / 0.42);
+  --board-check: rgb(220 50 30 / 0.85);
+  --board-shadow: 0 12px 32px -12px rgb(20 22 26 / 0.55);
+}
+
+/* ---- Piece sets ----
+   One picture per set, a 6 x 2 grid made by scripts/build-pieces.mjs. Only the set in use is downloaded. */
+:root,
+[data-pieces="classic"] {
+  --pieces: url("/pieces/classic.svg");
+}
+[data-pieces="chessnut"] {
+  --pieces: url("/pieces/chessnut.svg");
+}
+[data-pieces="celtic"] {
+  --pieces: url("/pieces/celtic.svg");
+}
+[data-pieces="fantasy"] {
+  --pieces: url("/pieces/fantasy.svg");
+}
+[data-pieces="spatial"] {
+  --pieces: url("/pieces/spatial.svg");
+}
+[data-pieces="rhosgfx"] {
+  --pieces: url("/pieces/rhosgfx.svg");
+}
+
+.piece {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--pieces) 0 0 / 600% 200% no-repeat;
+}
+/* On a board: one square (the board library's own box around a piece has no size). */
+[data-piece] .piece {
+  width: 12.5cqw;
+  height: 12.5cqw;
+}
+.piece[data-p$="Q"] {
+  background-position-x: 20%;
+}
+.piece[data-p$="R"] {
+  background-position-x: 40%;
+}
+.piece[data-p$="B"] {
+  background-position-x: 60%;
+}
+.piece[data-p$="N"] {
+  background-position-x: 80%;
+}
+.piece[data-p$="P"] {
+  background-position-x: 100%;
+}
+.piece[data-p^="b"] {
+  background-position-y: 100%;
+}
+
+/* A move starts quickly and lands softly. The board library sets only the duration (PlayBoard), as an inline style. */
+[data-piece][style*="transition"] {
+  transition-timing-function: cubic-bezier(0.25, 0.75, 0.25, 1) !important;
+}

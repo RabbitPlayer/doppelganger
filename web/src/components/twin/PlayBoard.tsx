@@ -17,26 +17,38 @@ import type { RatingLabel } from "@/lib/ratings";
 import { useT } from "../Language";
 import { BoardRating } from "./RatingMark";
 
-const PROMOTION_PIECES: { piece: string; name: Words; white: string; black: string }[] = [
-  { piece: "q", name: ["Queen", "Ферзь"], white: "♕", black: "♛" },
-  { piece: "r", name: ["Rook", "Ладья"], white: "♖", black: "♜" },
-  { piece: "b", name: ["Bishop", "Слон"], white: "♗", black: "♝" },
-  { piece: "n", name: ["Knight", "Конь"], white: "♘", black: "♞" },
+const PROMOTION_PIECES: { piece: string; name: Words }[] = [
+  { piece: "q", name: ["Queen", "Ферзь"] },
+  { piece: "r", name: ["Rook", "Ладья"] },
+  { piece: "b", name: ["Bishop", "Слон"] },
+  { piece: "n", name: ["Knight", "Конь"] },
 ];
+
+// The pieces and all board colours come from the chosen look (app/looks.css), so changing it needs no new drawing here.
+const PIECES = Object.fromEntries(
+  [..."wb"].flatMap((side) =>
+    [..."KQRBNP"].map((piece) => {
+      const name = side + piece;
+      const Piece = () => <span className="piece" data-p={name} />;
+      return [name, Piece];
+    }),
+  ),
+);
+const MOVE_MS = 240; // shorter than the twin's pause (TwinGame), so its answer never cuts your move off
 
 // Keep the library's board layout (it's a grid that fills the width) and add rounded corners and a shadow.
 const BOARD_STYLE = {
   ...defaultBoardStyle(8),
   borderRadius: "10px",
-  boxShadow: "0 12px 32px -12px rgba(27,42,65,0.45)",
+  boxShadow: "var(--board-shadow)",
 };
-const LIGHT = "#dfe5ec";
-const DARK = "#8197b1";
-const LAST_MOVE = { background: "rgba(37, 99, 201, 0.28)" };
-const SELECTED = { background: "rgba(37, 99, 201, 0.45)" };
-const CHECK = { background: "radial-gradient(circle, rgba(217, 72, 15, 0.75) 0%, rgba(217, 72, 15, 0.25) 60%, transparent 75%)" };
-const TARGET = { background: "radial-gradient(circle, rgba(27, 42, 65, 0.3) 22%, transparent 24%)" };
-const CAPTURE_TARGET = { background: "radial-gradient(circle, transparent 58%, rgba(27, 42, 65, 0.3) 60%)" };
+// The last move: a tint on the square it left, a stronger one and a frame on the square it reached.
+const LAST_FROM = { background: "var(--board-from)" };
+const LAST_TO = { background: "var(--board-to)", boxShadow: "inset 0 0 0 0.6cqw var(--board-ring)" };
+const SELECTED = { background: "var(--board-selected)" };
+const CHECK = { background: "radial-gradient(circle, var(--board-check) 25%, transparent 78%)" };
+const TARGET = "radial-gradient(circle, var(--board-dot) 22%, transparent 24%)";
+const CAPTURE_TARGET = "radial-gradient(circle, transparent 58%, var(--board-dot) 60%)";
 
 type Props = {
   id: string; // squares get ids like `${id}-square-e4` (the browser check taps them)
@@ -95,20 +107,22 @@ export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove
   const squareStyles = useMemo(() => {
     const styles: Record<string, React.CSSProperties> = {};
     if (lastMove) {
-      styles[lastMove.slice(0, 2)] = LAST_MOVE;
-      styles[lastMove.slice(2, 4)] = LAST_MOVE;
+      styles[lastMove.slice(0, 2)] = LAST_FROM;
+      styles[lastMove.slice(2, 4)] = LAST_TO;
     }
     if (view.inCheck()) {
       const king = view
         .board()
         .flat()
         .find((p) => p && p.type === "k" && p.color === view.turn());
-      if (king) styles[king.square] = CHECK;
+      if (king) styles[king.square] = { ...styles[king.square], ...CHECK };
     }
     if (selected) {
       styles[selected] = SELECTED;
       for (const m of view.moves({ square: selected, verbose: true })) {
-        styles[m.to] = m.captured ? CAPTURE_TARGET : TARGET;
+        const mark = m.captured ? CAPTURE_TARGET : TARGET;
+        const under = styles[m.to]?.background; // the last move stays visible under the mark
+        styles[m.to] = { ...styles[m.to], background: under ? `${mark}, linear-gradient(${under}, ${under})` : mark };
       }
     }
     return styles;
@@ -121,6 +135,7 @@ export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove
       <Chessboard
         options={{
           id,
+          pieces: PIECES,
           position: fen,
           boardOrientation: orientation,
           onPieceDrop,
@@ -129,11 +144,11 @@ export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove
           squareStyles,
           arrows: arrows ?? [],
           allowDragging: canMove,
-          animationDurationInMs: 180,
-          lightSquareStyle: { backgroundColor: LIGHT },
-          darkSquareStyle: { backgroundColor: DARK },
-          lightSquareNotationStyle: { color: DARK, fontWeight: 600 },
-          darkSquareNotationStyle: { color: LIGHT, fontWeight: 600 },
+          animationDurationInMs: MOVE_MS,
+          lightSquareStyle: { backgroundColor: "var(--board-light)" },
+          darkSquareStyle: { backgroundColor: "var(--board-dark)" },
+          lightSquareNotationStyle: { color: "var(--board-label-on-light)", fontWeight: 600 },
+          darkSquareNotationStyle: { color: "var(--board-label-on-dark)", fontWeight: 600 },
           boardStyle: { ...BOARD_STYLE },
         }}
       />
@@ -152,11 +167,12 @@ export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove
                   onClick={() => tryMove(promotion.from, promotion.to, p.piece)}
                   aria-label={t(...p.name)}
                   className="flex size-[min(4rem,18cqw)] flex-col items-center justify-center rounded-lg border-2 border-ink/20 hover:border-ink"
+                  style={{ background: "var(--board-dark)" }}
                 >
-                  <span className="text-[min(1.875rem,10cqw)] leading-none" aria-hidden="true">
-                    {you === "w" ? p.white : p.black}
+                  <span className="size-[min(2.5rem,13cqw)]" aria-hidden="true">
+                    <span className="piece" data-p={you + p.piece.toUpperCase()} />
                   </span>
-                  <span className="hidden text-xs @min-[320px]:block" aria-hidden="true">
+                  <span className="hidden text-xs text-[var(--board-label-on-dark)] @min-[320px]:block" aria-hidden="true">
                     {t(...p.name)}
                   </span>
                 </button>
