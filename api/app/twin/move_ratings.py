@@ -1,15 +1,20 @@
 """Move ratings: Brilliant !!, Great !, Best, Good, Inaccuracy ?!, Mistake ?, Blunder ??.
 
 One set of rules for the after-game review, the Style Report and the live badges, so they always agree. Everything
-is measured in winning chances (Lichess formula, win_pct), the same scale as the review and the +100 / +200 check:
+is measured in winning chances at the player's rating (win_chances): the same slip costs a beginner less, because
+beginners' games turn around more often.
 
-- Blunder ?? / Mistake ? / Inaccuracy ?!: the move loses 15 / 10 / 5+ points of winning chances against best play.
-- Best: within 2 points of the best move. Good: within 5.
+- Blunder ?? / Mistake ? / Inaccuracy ?!: the move loses 20 / 10 / 5+ points of winning chances against best play
+  (Chess.com's published limits).
+- Never a mistake or blunder: a move of common opening theory, or a move in a game that was already decided (still
+  5+ pawns ahead after it, or already 5+ pawns behind before it). At most an inaccuracy then, and in a decided
+  game only for losing 10+ points.
+- Best: within 2 points of the best move. Good: everything else without a question mark.
 - Great !: a best move when every other move would lose 10+ points (the only good move), while the game is still
-  open (winning chances 5-95%). Not for an obvious recapture or a position with one legal move.
+  open (within 8 pawns). Not for an obvious recapture or a position with one legal move.
 - Brilliant !!: a best move that gives up material (sacrifice: at least 2 pawns' worth, e.g. a bishop for a pawn),
   when Maia-2 thinks fewer than 15% of players at that rating would play it, the position wasn't already won
-  (under 95%) and the player isn't losing after it (40%+).
+  (under +8) and the player isn't losing after it (-1.1 or better).
 
 Stockfish only judges here. Maia-2's probability says how surprising a move is for a human.
 """
@@ -19,24 +24,28 @@ from __future__ import annotations
 import threading
 from collections import OrderedDict
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 from typing import Protocol
 
 import chess
 
 from .judge import MATE_SCORE, Evaluation
 from .maia import MoveModel
-from .player import VALUES, win_pct
+from .player import VALUES, win_chances
 
 RATING_DEPTH = 12  # Stockfish depth for every rated position (the after-game review uses the same)
 SCORE_CACHE_SIZE = 20_000  # positions remembered for all players (~20 MB)
 
-INACCURACY, MISTAKE, BLUNDER = 5.0, 10.0, 15.0
+THEORY_FILE = Path(__file__).with_name("theory.txt")  # made by scripts/build_theory.py
+
+INACCURACY, MISTAKE, BLUNDER = 5.0, 10.0, 20.0
+DECIDED = 500  # centipawns: a game this far from equal is already won or lost
 BEST_WITHIN = 2.0
 GREAT_GAP = 10.0  # the second-best move is this much worse
-OPEN_GAME = (5.0, 95.0)  # Great only while the game is still open: not won or lost anyway
+OPEN_GAME = 800  # centipawns: Great only while the game is still open, not won or lost anyway
 BRILLIANT_MAX_PROB = 0.15  # Maia-2: fewer than this share of players at your rating would play it
-BRILLIANT_MAX_BEFORE = 95.0  # winning chances before: not when the game is already won
-BRILLIANT_MIN_AFTER = 40.0  # winning chances after: not when you're losing anyway
+BRILLIANT_MIN_AFTER = -110  # centipawns after the move: not when you're losing anyway
 SACRIFICE_MIN = 2  # pawns' worth given up
 
 class PositionJudge(Protocol):
@@ -134,34 +143,58 @@ def _obvious_recapture(board: chess.Board, move: chess.Move) -> bool:
     return bool(last and board.is_capture(move) and move.to_square == last.to_square)
 
 
+@lru_cache(maxsize=1)
+def _theory() -> frozenset[str]:
+    lines = THEORY_FILE.read_text(encoding="utf-8").splitlines()
+    return frozenset(line for line in lines if line and not line.startswith("#"))
+
+
+def is_theory(board: chess.Board, move: chess.Move) -> bool:
+    """Does this move lead to a position of common opening theory (a named opening or a step towards one)?"""
+    after = board.copy(stack=False)
+    after.push(move)
+    return after.epd() in _theory()
+
+
+def question_mark(board: chess.Board, move: chess.Move, cp_before: int, cp_after: int, rating: int) -> str | None:
+    """"inaccuracy", "mistake" or "blunder", or None for a move without a question mark. The live badges, the review's
+    moments and its "Try again" all ask here. Scores from the mover's view; `rating`: the mover's."""
+    drop = win_chances(cp_before, rating) - win_chances(cp_after, rating)
+    if cp_after >= DECIDED or cp_before <= -DECIDED:
+        return "inaccuracy" if drop >= MISTAKE else None
+    if drop < INACCURACY:
+        return None
+    if drop < MISTAKE or is_theory(board, move):
+        return "inaccuracy"
+    return "blunder" if drop >= BLUNDER else "mistake"
+
+
 def rate_move(
-    board: chess.Board, move: chess.Move, before: Evaluation, after_cp: int, maia_prob: float | None = None
+    board: chess.Board, move: chess.Move, before: Evaluation, after_cp: int, rating: int,
+    maia_prob: float | None = None,
 ) -> MoveRating:
     """Rate one move. `before`: the position before it (side to move = the mover), with the second-best score;
-    `after_cp`: the score after the move from the mover's view; `maia_prob`: Maia-2's chance for this move at the
-    mover's rating (only needed for Brilliant)."""
-    win_before, win_after = win_pct(before.cp), win_pct(after_cp)
+    `after_cp`: the score after the move from the mover's view; `rating`: the mover's; `maia_prob`: Maia-2's chance
+    for this move at that rating (only needed for Brilliant)."""
+    win_before, win_after = win_chances(before.cp, rating), win_chances(after_cp, rating)
     drop = max(0.0, win_before - win_after)
 
     def rated(label: str, sacrificed: str | None = None) -> MoveRating:
         return MoveRating(label, SYMBOLS[label], round(drop, 1), round(win_before, 1), round(win_after, 1), sacrificed,
                           maia_prob if sacrificed else None)
 
-    if drop >= BLUNDER:
-        return rated("blunder")
-    if drop >= MISTAKE:
-        return rated("mistake")
-    if drop >= INACCURACY:
-        return rated("inaccuracy")
+    bad = question_mark(board, move, before.cp, after_cp, rating)
+    if bad:
+        return rated(bad)
     if drop >= BEST_WITHIN:
         return rated("good")
-    if (maia_prob is not None and maia_prob < BRILLIANT_MAX_PROB and win_before < BRILLIANT_MAX_BEFORE
-            and win_after >= BRILLIANT_MIN_AFTER):
+    if (maia_prob is not None and maia_prob < BRILLIANT_MAX_PROB and before.cp < OPEN_GAME
+            and after_cp >= BRILLIANT_MIN_AFTER):
         given = sacrifice(board, move)
         if given:
             return rated("brilliant", chess.piece_name(given[0]))
-    only_move = before.second_cp is not None and win_before - win_pct(before.second_cp) >= GREAT_GAP
-    still_open = OPEN_GAME[0] < win_before < OPEN_GAME[1]
+    only_move = before.second_cp is not None and win_before - win_chances(before.second_cp, rating) >= GREAT_GAP
+    still_open = abs(before.cp) < OPEN_GAME
     if only_move and still_open and board.legal_moves.count() > 1 and not _obvious_recapture(board, move):
         return rated("great")
     return rated("best")
@@ -183,7 +216,7 @@ def rate_game(
     plies: set[int] | None = None,
 ) -> list[MoveRating | None] | None:
     """A rating for each move (UCI, from the start) in `plies` (default: all; others None). `elos`: each colour's
-    rating, for Maia-2's "how surprising" (asked only about sacrifices). None if the engine isn't available."""
+    rating, for the winning chances and Maia-2's "how surprising" (asked only about sacrifices). None if the engine isn't available."""
     boards = [chess.Board()]
     for uci in moves:
         board = boards[-1].copy()
@@ -204,5 +237,5 @@ def rate_game(
             me = board.turn
             probs = maia.move_probs(board.fen(), elos[me], elos[not me], speed)
             prob = probs.get(moves[i], 0.0)
-        ratings[i] = rate_move(board, move, evals[i], -evals[i + 1].cp, prob)
+        ratings[i] = rate_move(board, move, evals[i], -evals[i + 1].cp, elos[board.turn], prob)
     return ratings

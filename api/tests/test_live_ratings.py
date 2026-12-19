@@ -12,8 +12,8 @@ from .fixtures import FakeMaia, ScriptedJudge, fen_after, game, uci_moves
 
 GAMES = [game("e4 e5 Nf3 Nc6", speed="blitz", rating=1650, played_at=100 + i) for i in range(25)]
 # White: 1.e4 fine, 2.Qh5 the only good move (great), 3.Qxf7+ a queen sacrifice few find (brilliant).
-# Black: 1...e5 fine, 2...Nc6 a blunder (it allows the sacrifice), 3...Kxf7 forced.
-SANS = ["e4", "e5", "Qh5", "Nc6", "Qxf7+", "Kxf7"]
+# Black: 1...e5 fine, 2...a6 a blunder (it allows the sacrifice), 3...Kxf7 forced.
+SANS = ["e4", "e5", "Qh5", "a6", "Qxf7+", "Kxf7"]
 MOVES = uci_moves(SANS)
 RATE = "/twin/lichess/tester/rate"
 
@@ -23,7 +23,7 @@ def pos(ply):
 
 
 def judge():
-    # scores for the side to move: about even until 2...Nc6, then White is winning (+6) and stays winning
+    # scores for the side to move: about even until 2...a6, then White is winning (+6) and stays winning
     return ScriptedJudge({pos(1): -100, pos(2): 100, pos(3): -100, pos(4): 600, pos(5): -600, pos(6): 600},
                          seconds={pos(2): -200})  # after 2.Qh5 every other move would have been 27 points worse
 

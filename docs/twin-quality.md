@@ -152,7 +152,7 @@ _Measured Dec 17, 2026._
 ## Brilliant and great moves
 
 The after-game review and the Style Report celebrate your best moves, by fixed rules in `api/app/twin/move_ratings.py`
-(the live move ratings will use the same rules, so they always agree). Winning chances come from Stockfish at depth 12,
+(the live move ratings use the same rules, so they always agree). Winning chances come from Stockfish at depth 12,
 with a fresh engine memory for every position (otherwise the same question got a different answer depending on what
 the engine had looked at before: 18 of 20 test positions differed).
 
@@ -178,3 +178,50 @@ The Style Report looks at your newest 20 games in the background (only moves tha
 finds unlikely go to Stockfish) and keeps the result for a day; the share card shows the count once it's known.
 
 _Measured Dec 18, 2026._
+
+## Move ratings: how often each label appears
+
+Users found the labels too harsh. They already used winning chances (Lichess's formula and limits, 5 / 10 / 15 points)
+and matched Lichess's own labels on the founder's analysed games, so the engine wasn't the problem. The formula was: it
+fits strong players. Real results of 2,721 games between players of similar rating (Lichess and Chess.com, 26,125
+positions, Stockfish depth 10):
+
+| Rating | Real score when 3-5 pawns ahead | Lichess's formula says |
+| --- | ---: | ---: |
+| under 300 | 53% | 75-86% |
+| 300-500 | 58% | 75-86% |
+| 500-950 | 62-64% | 75-86% |
+| 1700-2000 (116 positions) | 59% | 75-86% |
+| over 2000 | 81% | 75-86% |
+
+New rules (`win_chances` in `player.py`, `question_mark` in `move_ratings.py`; the live badges, the review's moments and
+"Try again" all use them):
+
+- Winning chances fit the player's rating: 50% at 0.00, steeper for stronger players (steepness 0.0009 + 0.001 per 1000
+  rating points, never more than Lichess's 0.00368). This predicts the real results better in every rating band.
+- A blunder loses 20+ points, a mistake 10+, an inaccuracy 5+ (Chess.com's published limits; it also adjusts to the
+  rating, but doesn't publish how).
+- In a decided game (still 5+ pawns ahead after the move, or already 5+ behind before it) at most an inaccuracy, and
+  only for losing 10+ points.
+- Moves of common opening theory (7,917 positions, `app/twin/theory.txt`) are at most an inaccuracy. The list also
+  holds famous traps; the losing moves in them (2+ pawns) are left out.
+
+Per 100 of the player's own moves, newest games, depth 12:
+
+| Player | Games | Inaccuracy | Mistake | Blunder | Blunders a game |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| blitz 277 | 40 | 8.4 -> 10.5 | 4.7 -> 5.6 | 12.7 -> **4.0** | 3.8 -> **1.2** |
+| rapid 502 | 40 | 7.9 -> 7.9 | 4.4 -> 5.4 | 13.1 -> **4.8** | 3.6 -> **1.3** |
+| rapid 803 | 33 | 10.5 -> 8.9 | 3.8 -> 5.0 | 10.5 -> **4.3** | 3.0 -> **1.2** |
+| blitz 1700 | 40 | 10.2 -> 9.8 | 4.2 -> 4.4 | 6.4 -> **3.1** | 2.2 -> **1.1** |
+| blitz 1920 (Lichess) | 40 | 10.8 -> 9.5 | 5.4 -> 6.9 | 7.8 -> **3.6** | 2.8 -> **1.3** |
+| rapid 1911 (Lichess) | 20 | 9.6 -> 9.0 | 5.1 -> 5.4 | 4.5 -> **2.4** | 1.5 -> **0.8** |
+
+On 16 of those games Lichess's own labels are known (533 moves): blunders 5.3 per 100 by Lichess, 5.6 by the old rules,
+2.4 by the new ones; mistakes 4.3 / 4.9 / 5.8; inaccuracies 9.9 / 11.8 / 10.5. Depth 12 is good enough: of 56 blunders
+in 24 games, 47 are still blunders at depth 18.
+
+The twin's own checks (+100 / +200 safety check, mistakes on purpose under 750) keep the old formula, so the twins play
+exactly as before. Measure again with `scripts/label_rates.py`; rebuild the theory list with `scripts/build_theory.py`.
+
+_Measured Dec 19, 2026._

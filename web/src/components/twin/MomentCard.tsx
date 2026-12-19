@@ -25,6 +25,7 @@ type Props = {
   index: number; // 1, 2, 3
   platform: string;
   username: string;
+  speed: string;
   you: "w" | "b";
   onPlayOn: (ply: number, playOnToken: string) => void;
 };
@@ -34,7 +35,7 @@ function arrow(uci: string, color: string) {
 }
 
 /** One moment of the review: the position, your move vs Twin +200's, what it cost, and a puzzle to try again. */
-export function MomentCard({ moment, index, platform, username, you, onPlayOn }: Props) {
+export function MomentCard({ moment, index, platform, username, speed, you, onPlayOn }: Props) {
   const [mode, setMode] = useState<Mode>({ kind: "summary" });
   const [error, setError] = useState<string | null>(null);
   const { played, better } = moment;
@@ -53,7 +54,7 @@ export function MomentCard({ moment, index, platform, username, you, onPlayOn }:
       const response = await fetch(withLang(`/api/twin/${platform}/${encodeURIComponent(username)}/review/try`, lang), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fen: moment.fen, move: uci, played: played.uci, token: moment.try_token }),
+        body: JSON.stringify({ fen: moment.fen, move: uci, played: played.uci, token: moment.try_token, speed }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail ?? unchecked);

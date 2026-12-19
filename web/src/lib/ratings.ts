@@ -12,8 +12,8 @@ export const RATINGS: Record<RatingLabel, { mark: string; name: Words; color: st
   best: { mark: "★", name: ["Best", "Лучший ход"], color: "#1b2a41", meaning: ["as good as the engine's choice", "не хуже выбора движка"] },
   good: { mark: "✓", name: ["Good", "Хороший ход"], color: "#566376", meaning: ["nearly as good as the best move", "почти как лучший"] },
   inaccuracy: { mark: "?!", name: ["Inaccuracy", "Неточность"], color: "#a16207", meaning: ["lost 5 to 10% of the winning chances", "минус 5–10% шансов на победу"] },
-  mistake: { mark: "?", name: ["Mistake", "Ошибка"], color: "#c2410c", meaning: ["lost 10 to 15%", "минус 10–15%"] },
-  blunder: { mark: "??", name: ["Blunder", "Зевок"], color: "#b91c1c", meaning: ["lost 15% or more", "минус 15% или больше"] },
+  mistake: { mark: "?", name: ["Mistake", "Ошибка"], color: "#c2410c", meaning: ["lost 10 to 20%", "минус 10–20%"] },
+  blunder: { mark: "??", name: ["Blunder", "Зевок"], color: "#b91c1c", meaning: ["lost 20% or more", "минус 20% или больше"] },
 };
 
 export type RatingsAnswer = {

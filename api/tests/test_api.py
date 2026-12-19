@@ -302,6 +302,12 @@ def test_play_on_and_try_again_work_from_a_reviewed_moment(monkeypatch, tmp_path
     assert client.post(TRY, json=attempt).status_code == 200
 
 
+def fen_after_move(fen, uci):
+    board = chess.Board(fen)
+    board.push_uci(uci)
+    return board.fen()
+
+
 def try_body(fen, move, played="g7h7"):
     """A "Try again" request for a review moment's position (with the token the review gave it)."""
     return {"fen": fen, "move": move, "played": played, "token": main.signer.sign_position(fen)}
@@ -312,6 +318,15 @@ def test_try_move_gives_a_verdict(monkeypatch, tmp_path):
     data = client.post(TRY, json=try_body(F48, "c5b6")).json()
     assert data["verdict"] == "good" and data["san"] == "cxb6"
     assert data["message"] == "Good move! Your winning chances stay at 50%."
+
+
+def test_try_again_judges_by_the_rating_of_the_games_time_control(monkeypatch, tmp_path):
+    judge = ScriptedJudge({fen_after_move(F48, "c5b6"): 400})
+    client = review_client(monkeypatch, tmp_path, judge)
+    for speed, chances in (("blitz", 26), (None, 28)):  # blitz 1650; without a time control: 1500
+        data = client.post(TRY, json={**try_body(F48, "c5b6"), "speed": speed}).json()
+        assert round(data["win_after"]) == chances
+    assert client.post(TRY, json={**try_body(F48, "c5b6"), "speed": "classical"}).status_code == 400
 
 
 def test_try_again_only_judges_positions_from_your_reviewed_games(monkeypatch, tmp_path):

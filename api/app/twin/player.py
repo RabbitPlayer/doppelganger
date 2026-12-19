@@ -78,6 +78,15 @@ def win_pct(cp: float) -> float:
     return 50 + 50 * (2 / (1 + math.exp(-0.00368208 * cp)) - 1)
 
 
+def win_chances(cp: float, rating: int) -> float:
+    """What a score is really worth to players of this rating (0-100): the expected score of their games.
+    Lichess's formula fits strong players. Measured on 2,721 real games between players rated 100-3300
+    (docs/twin-quality.md), a lead of 3-5 pawns scores only 53-58% under 500, because beginners give it back.
+    Used for the move ratings and the review; the twin's own checks (guard, beginner_chance) keep win_pct."""
+    steepness = min(0.00368208, 0.0009 + 0.000001 * max(rating, 0))
+    return 100 / (1 + math.exp(-steepness * cp))
+
+
 class GameOver(Exception):
     pass
 

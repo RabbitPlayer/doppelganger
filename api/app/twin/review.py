@@ -1,10 +1,11 @@
 """The after-game review: "3 moments where your better twin played differently".
 
 1. Stockfish scores every position of the finished game once (it only judges).
-2. For each of your moves: how many points of winning chances it lost compared with the best play.
-3. For the biggest drops, Twin +200 (Maia-2 at your rating +200, with the +200 safety check) picks the
+2. Your moves that get a question mark by the same rules as the live move ratings (move_ratings.question_mark):
+   blunders first, then mistakes, then inaccuracies; the biggest drop in winning chances first.
+3. For those, Twin +200 (Maia-2 at your rating +200, with the +200 safety check) picks the
    move it would most likely play. A drop becomes a moment only if that move is different from yours and
-   at least 5 points better. At most 3 moments, biggest first.
+   at least 5 points better. At most 3 moments.
 4. explain.py writes one plain sentence for each.
 5. Highlights: your Brilliant !! and Great ! moves (move_ratings.py, the same rules as the live move ratings,
    from the same evaluations), each with one plain sentence.
@@ -24,11 +25,11 @@ from ..lang import PIECES, t
 from .explain import explain
 from .judge import Evaluation
 from .maia import MoveModel, bucket_label
-from .move_ratings import RATING_DEPTH, GREAT_GAP, MoveRating, rate_game, score_position
-from .player import MoveJudge, Twin, guard, win_pct
+from .move_ratings import RATING_DEPTH, GREAT_GAP, MoveRating, question_mark, rate_game, score_position
+from .player import MoveJudge, Twin, guard, win_chances
 
 REVIEW_DEPTH = RATING_DEPTH  # the live move ratings use the same, so they agree with the review
-MIN_DROP = 5.0  # points of winning chances: Lichess calls a drop of 5+ an inaccuracy
+SEVERITY = {"inaccuracy": 1, "mistake": 2, "blunder": 3}
 MIN_GAIN = 5.0  # Twin +200's move must be at least this much better than yours
 MAX_MOMENTS = 3
 BETTER_LEVEL = "plus200"
@@ -101,19 +102,21 @@ class Drop:
     cp_before: int
     cp_after: int
     drop: float
+    label: str  # inaccuracy / mistake / blunder
     best_line: list[str]
     reply_line: list[str]
 
 
-def _win(cp: int) -> float:
-    return round(win_pct(cp), 1)
+def _win(cp: int, rating: int) -> float:
+    return round(win_chances(cp, rating), 1)
 
 
 _score = score_position  # checkmate / draws need no engine
 
 
-def score_game(moves: list[str], you: chess.Color, judge: PositionJudge, from_ply: int = 0) -> list[Drop] | None:
-    """Your moves (from `from_ply` on) that lost at least MIN_DROP points, biggest first.
+def score_game(moves: list[str], you: chess.Color, judge: PositionJudge, rating: int,
+               from_ply: int = 0) -> list[Drop] | None:
+    """Your moves (from `from_ply` on) with a question mark, worst first. `rating`: yours.
     None if the engine isn't available."""
     board = chess.Board()
     boards = [board.copy(stack=False)]
@@ -130,10 +133,11 @@ def score_game(moves: list[str], you: chess.Color, judge: PositionJudge, from_pl
     drops = []
     for i in yours:
         cp_before, cp_after = evals[i].cp, -evals[i + 1].cp
-        drop = win_pct(cp_before) - win_pct(cp_after)
-        if drop >= MIN_DROP:
-            drops.append(Drop(i, boards[i].fen(), moves[i], cp_before, cp_after, drop, evals[i].pv, evals[i + 1].pv))
-    drops.sort(key=lambda d: d.drop, reverse=True)
+        label = question_mark(boards[i], chess.Move.from_uci(moves[i]), cp_before, cp_after, rating)
+        if label:
+            drop = win_chances(cp_before, rating) - win_chances(cp_after, rating)
+            drops.append(Drop(i, boards[i].fen(), moves[i], cp_before, cp_after, drop, label, evals[i].pv, evals[i + 1].pv))
+    drops.sort(key=lambda d: (SEVERITY[d.label], d.drop), reverse=True)
     return drops
 
 
@@ -212,7 +216,7 @@ def review_game(
 ) -> Review:
     better_elo = twin.elo(BETTER_LEVEL)
     judge = _Remembering(judge)
-    drops = score_game(moves, you, judge, from_ply)
+    drops = score_game(moves, you, judge, twin.rating, from_ply)
     if drops is None:
         return Review("engine_failed", better_elo, [])
     moments: list[Moment] = []
@@ -229,17 +233,18 @@ def review_game(
         if ev is None:
             return Review("engine_failed", better_elo, [])
         better_cp = -ev.cp
-        if win_pct(better_cp) < win_pct(d.cp_after) + MIN_GAIN:
+        if win_chances(better_cp, twin.rating) < win_chances(d.cp_after, twin.rating) + MIN_GAIN:
             continue
-        kind, text = explain(board, d.uci, d.cp_before, d.cp_after, d.best_line, d.reply_line, better, ev.pv)
+        kind, text = explain(board, d.uci, d.cp_before, d.cp_after, d.best_line, d.reply_line, twin.rating,
+                             better, ev.pv)
         moments.append(Moment(
             ply=d.ply,
             move_number=d.ply // 2 + 1,
             fen=d.fen,
-            played=MoveScore(d.uci, board.san(chess.Move.from_uci(d.uci)), d.cp_after, _win(d.cp_after)),
-            better=MoveScore(better, board.san(chess.Move.from_uci(better)), better_cp, _win(better_cp)),
+            played=MoveScore(d.uci, board.san(chess.Move.from_uci(d.uci)), d.cp_after, _win(d.cp_after, twin.rating)),
+            better=MoveScore(better, board.san(chess.Move.from_uci(better)), better_cp, _win(better_cp, twin.rating)),
             cp_before=d.cp_before,
-            win_before=_win(d.cp_before),
+            win_before=_win(d.cp_before, twin.rating),
             drop=round(d.drop, 1),
             kind=kind,
             explanation=text,
@@ -257,8 +262,8 @@ def _legal(board: chess.Board, uci: str) -> chess.Move:
     return move
 
 
-def try_move(fen: str, move: str, played: str, judge: PositionJudge) -> TryResult | None:
-    """Judge a "Try again" move in a moment's position. None if the engine isn't available.
+def try_move(fen: str, move: str, played: str, judge: PositionJudge, rating: int) -> TryResult | None:
+    """Judge a "Try again" move in a moment's position (`rating`: yours). None if the engine isn't available.
     Raises ValueError for a bad position or an illegal move."""
     board = chess.Board(fen)
     if not board.is_valid():
@@ -268,20 +273,21 @@ def try_move(fen: str, move: str, played: str, judge: PositionJudge) -> TryResul
     if best is None:
         return None
 
-    def win_after(m: chess.Move) -> float | None:
+    def cp_after(m: chess.Move) -> int | None:
         b = board.copy(stack=False)
         b.push(m)
         ev = _score(b, judge)
-        return None if ev is None else win_pct(-ev.cp)
+        return None if ev is None else -ev.cp
 
-    win_best, win_tried, win_played = win_pct(best.cp), win_after(tried), win_after(game_move)
-    if win_tried is None or win_played is None:
+    cp_tried, cp_played = cp_after(tried), cp_after(game_move)
+    if cp_tried is None or cp_played is None:
         return None
+    win_best, win_tried, win_played = (win_chances(cp, rating) for cp in (best.cp, cp_tried, cp_played))
     san = board.san(tried)
     if tried == game_move:
         verdict, message = "same", t("That's the move you played in the game. Try something else.",
                                      "Это ход из партии. Попробуй другой.")
-    elif win_best - win_tried < MIN_DROP:
+    elif question_mark(board, tried, best.cp, cp_tried, rating) is None:
         verdict, message = "good", t(f"Good move! Your winning chances stay at {round(win_tried)}%.",
                                      f"Хороший ход! Твои шансы на победу остаются {round(win_tried)}%.")
     elif win_tried >= win_played + MIN_GAIN:

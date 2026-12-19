@@ -13,7 +13,7 @@ import chess
 
 from ..lang import PIECES, count, t
 from .judge import MATE_SCORE
-from .player import win_pct
+from .player import win_chances
 
 PIECE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
 MIN_MATERIAL = 2  # points: losing (or missing) less than this isn't called a lost piece
@@ -157,12 +157,14 @@ def explain(
     cp_after: int,
     best_line: Sequence[str],
     reply_line: Sequence[str],
+    rating: int,
     better: str | None = None,
     better_line: Sequence[str] = (),
 ) -> tuple[str, str]:
     """(kind, sentence) for your move `played` in `board` (you to move).
     cp_before: the position's score with best play, cp_after: after your move (both from your view).
     best_line: Stockfish's line from `board`; reply_line: its line after your move (the twin's reply first);
+    rating: yours (what a score is worth depends on it);
     better / better_line: Twin +200's move and Stockfish's line after it."""
     move = chess.Move.from_uci(played)
 
@@ -204,7 +206,7 @@ def explain(
         return "loses_material", t(f"This loses your {_name(taken)} within a few moves.",
                                    f"Из-за этого хода ты скоро теряешь {PIECES[_name(taken)].acc}.")
 
-    w0, w1 = round(win_pct(cp_before)), round(win_pct(cp_after))
+    w0, w1 = round(win_chances(cp_before, rating)), round(win_chances(cp_after, rating))
     if w0 >= 70:
         if w1 < 70:
             return "worse", t(f"This threw away most of your advantage ({w0}% → {w1}%).",

@@ -18,7 +18,7 @@ from .brilliant import find_brilliant, save_brilliant, saved_brilliant, with_sen
 from .evaluate import measure, save_quality, saved_quality
 from .maia import MoveModel, model_type
 from .move_ratings import MoveRating, ScoreCache, rate_game
-from .player import LEVELS, Choice, GameOver, Twin, choose_move, level_info, make_twin
+from .player import DEFAULT_RATING, LEVELS, Choice, GameOver, Twin, choose_move, level_info, make_twin
 from .review import BETTER_LEVEL, PositionJudge, Review, TryResult, review_game, try_move
 
 REFRESH_SECONDS = 60 * 60  # opening the play page rebuilds a twin older than this (new games)
@@ -225,13 +225,15 @@ class TwinService:
             return None
         return {ply: r for ply, r in enumerate(ratings) if r is not None}
 
-    def try_move(self, fen: str, move: str, played: str) -> TryResult:
-        """Judge a "Try again" move in a review moment's position."""
+    def try_move(self, platform: str, username: str, speed: str | None, fen: str, move: str, played: str) -> TryResult:
+        """Judge a "Try again" move in a review moment's position, by the winning chances at the player's rating
+        (`speed`: the game's time control; a page opened before it was sent gets an average rating)."""
         if self.judge is None:
             raise NoEngine(t("The review needs the chess engine on the server.",
                              "Для разбора на сервере нужен шахматный движок."))
+        rating = self._twin(platform, username, speed).rating if speed else DEFAULT_RATING
         try:
-            result = try_move(fen, move, played, self.judge)
+            result = try_move(fen, move, played, self.judge, rating)
         except ValueError as exc:
             raise BadMove(str(exc)) from exc
         if result is None:  # installed, but it stopped (crashed); it starts again on the next question

@@ -486,6 +486,14 @@ function RatingsSwitch({
             )}
       </p>
       {on && !unavailable && (
+        <p className="mt-2 text-sm text-ink/80">
+          {t(
+            "Winning chances fit your rating: losing a pawn costs a beginner less than a master. Known opening moves, and moves in a game that's already won or lost, never count as a mistake or a blunder.",
+            "Шансы на победу считаются для твоего рейтинга: потерянная пешка стоит новичку меньше, чем мастеру. Известные дебютные ходы и ходы в уже выигранной или проигранной партии не считаются ошибкой или зевком.",
+          )}
+        </p>
+      )}
+      {on && !unavailable && (
         <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
           {Object.entries(RATINGS).map(([label, { name, meaning }]) => (
             <li key={label} className="grid grid-cols-[1.5rem_1fr]">

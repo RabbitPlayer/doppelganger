@@ -251,6 +251,7 @@ class TryRequest(BaseModel):
     move: str = Field(description="The move you're trying, in UCI")
     played: str = Field(description="The move you played in the game, in UCI")
     token: str | None = Field(None, description="The moment's try_token from the review")
+    speed: str | None = Field(None, description="The game's time control (your rating in it sets the winning chances)")
 
 
 @app.post("/twin/{platform}/{username}/review/try")
@@ -260,9 +261,13 @@ def twin_review_try(platform: str, username: str, body: TryRequest):
     if not signer.check_position(body.token, body.fen):
         raise HTTPException(403, t(*NOT_REVIEWED))
     try:
-        result = twin_service.try_move(body.fen, body.move, body.played)
+        result = twin_service.try_move(platform, username, body.speed, body.fen, body.move, body.played)
     except BadMove as exc:
         raise HTTPException(400, str(exc)) from exc
     except NoEngine as exc:
         raise HTTPException(503, str(exc)) from exc
+    except PlayerNotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except SiteError as exc:
+        raise HTTPException(502, str(exc)) from exc
     return asdict(result)

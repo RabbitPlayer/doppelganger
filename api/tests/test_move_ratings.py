@@ -5,6 +5,7 @@ import chess
 
 from app.twin.judge import Evaluation
 from app.twin.move_ratings import rate_move, sacrifice
+from app.twin.player import win_chances, win_pct
 
 # A Greek gift: White's Bxh7+ gives up the bishop for a pawn (the king takes it).
 GREEK = "r1bq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 8"
@@ -17,17 +18,65 @@ def board(fen=chess.STARTING_FEN, *sans):
     return b
 
 
-def rate(b, uci, cp_before, cp_after, second=None, prob=None):
-    return rate_move(b, chess.Move.from_uci(uci), Evaluation(cp_before, [], second), cp_after, prob)
+MASTER = 2800  # at this rating winning chances follow Lichess's formula (win_pct)
+QUIET = "4k3/pppp1ppp/8/8/8/8/PPPP1PPP/4K3 w - - 0 1"  # not an opening position: the theory rule stays out of it
+
+
+def rate(b, uci, cp_before, cp_after, second=None, prob=None, rating=MASTER):
+    return rate_move(b, chess.Move.from_uci(uci), Evaluation(cp_before, [], second), cp_after, rating, prob)
+
+
+def label(cp_before, cp_after, rating):
+    return rate(chess.Board(QUIET), "a2a3", cp_before, cp_after, rating=rating).label
 
 
 def test_losing_winning_chances_gives_the_question_marks():
-    b = board()
-    # 0 cp = 50% winning chances; -100 cp ~ 41%, -200 ~ 33%, -300 ~ 25%
-    assert rate(b, "e2e4", 0, -60).label == "inaccuracy"  # ~5.5 points
-    assert rate(b, "e2e4", 0, -120).label == "mistake"  # ~11 points
-    assert rate(b, "e2e4", 0, -200).label == "blunder"  # ~17 points
-    assert [rate(b, "e2e4", 0, cp).symbol for cp in (-60, -120, -200)] == ["?!", "?", "??"]
+    b = chess.Board(QUIET)
+    # 0 cp = 50% winning chances; -100 cp ~ 41%, -200 ~ 32%, -300 ~ 25%
+    assert rate(b, "a2a3", 0, -60).label == "inaccuracy"  # ~5.5 points
+    assert rate(b, "a2a3", 0, -120).label == "mistake"  # ~11 points
+    assert rate(b, "a2a3", 0, -200).label == "mistake"  # ~18 points: a blunder loses 20+
+    assert rate(b, "a2a3", 0, -300).label == "blunder"  # ~25 points
+    assert [rate(b, "a2a3", 0, cp).symbol for cp in (-60, -120, -300)] == ["?!", "?", "??"]
+
+
+def test_winning_chances_depend_on_the_rating():
+    # Measured on 2,721 real games: a lead of 3-5 pawns scores 53-58% under 500, 81% over 2000.
+    assert win_chances(0, 300) == win_chances(0, 2000) == 50
+    assert 58 <= win_chances(400, 300) <= 64
+    assert 75 <= win_chances(400, 2000) <= 79
+    assert round(win_chances(400, MASTER), 6) == round(win_chances(400, 3500), 6) == round(win_pct(400), 6)  # never steeper than Lichess's
+    assert win_chances(100_000, 300) > 99.9 and win_chances(-100_000, 300) < 0.1  # mate is mate at every rating
+
+
+def test_the_same_slip_costs_a_beginner_less():
+    assert [label(0, -150, rating) for rating in (300, 1100, 2000)] == ["good", "inaccuracy", "mistake"]
+    assert [label(0, -900, rating) for rating in (300, 1100, 2000)] == ["blunder"] * 3  # a whole queen: always
+
+
+def test_a_game_that_is_already_decided_has_no_mistakes_or_blunders():
+    for rating in (300, 1500, MASTER):
+        assert label(1500, 550, rating) in ("best", "good", "inaccuracy")  # still winning easily
+        assert label(99_990, 900, rating) in ("best", "good", "inaccuracy")  # missed a mate, still winning easily
+        assert label(-600, -99_990, rating) in ("best", "good", "inaccuracy")  # was lost anyway
+    assert label(99_990, 900, 300) == "inaccuracy"  # but a big slip is still pointed out
+    assert label(1500, 0, 1500) == "blunder"  # throwing the win away is a blunder
+    assert label(1500, -900, 300) == "blunder"
+
+
+def test_opening_theory_is_never_a_mistake_or_blunder():
+    englund = board(chess.STARTING_FEN, "d4")
+    assert rate(englund, "e7e5", 0, -130).label == "inaccuracy"  # 1.d4 e5, a known gambit: ~12 points
+    assert rate(englund, "e7e5", 0, -400).label == "inaccuracy"
+    assert rate(englund, "g7g5", 0, -400).label == "blunder"  # not theory
+
+
+def test_the_blunder_inside_a_famous_trap_is_not_theory():
+    fools_mate = board(chess.STARTING_FEN, "f3", "e5")
+    assert rate(fools_mate, "g2g4", -70, -99_999).label == "blunder"
+    noahs_ark = board(chess.STARTING_FEN, "e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7", "Re1", "b5",
+                      "Bb3", "d6", "d4", "Nxd4", "Nxd4", "exd4")
+    assert rate(noahs_ark, "d1d4", -50, -550).label == "blunder"  # 10.Qxd4? c5 and ...c4 traps the bishop
 
 
 def test_close_to_the_best_move_is_best_or_good():
@@ -69,7 +118,7 @@ def test_a_sacrifice_most_players_would_find_is_only_best():
 
 
 def test_a_sacrifice_that_loses_chances_is_not_brilliant():
-    assert rate(board(GREEK), "d3h7", 150, -100, prob=0.06).label == "blunder"
+    assert rate(board(GREEK), "d3h7", 150, -150, prob=0.06).label == "blunder"
 
 
 def test_no_brilliancy_when_already_winning_easily_or_losing_after_it():
@@ -103,20 +152,20 @@ ELOS = {chess.WHITE: 1500, chess.BLACK: 1600}
 
 
 def scripted():
-    # scores for the side to move: start +30; after 1.e4 Black is -30; after 1...e5 White is +300 (e5 was a blunder)
-    return ScriptedJudge({fen_after([]): 30, fen_after(SANS[:1]): -30, fen_after(SANS[:2]): 300,
-                          fen_after(SANS): -300})
+    # scores for the side to move: start +30; after 1.e4 Black is -30; after 1...e5 White is +450 (pretend 1...e5 was a slip)
+    return ScriptedJudge({fen_after([]): 30, fen_after(SANS[:1]): -30, fen_after(SANS[:2]): 450,
+                          fen_after(SANS): -450})
 
 
 def test_rate_game_rates_every_move_from_the_movers_side():
     ratings = rate_game(uci_moves(SANS), scripted(), FakeMaia(), "blitz", ELOS)
-    assert [r.label for r in ratings] == ["best", "blunder", "best"]
+    assert [r.label for r in ratings] == ["best", "inaccuracy", "best"]  # 1...e5 is theory: never worse
 
 
 def test_rate_game_can_rate_only_some_moves():
     judge = scripted()
     ratings = rate_game(uci_moves(SANS), judge, FakeMaia(), "blitz", ELOS, plies={1})
-    assert ratings[0] is None and ratings[1].label == "blunder" and ratings[2] is None
+    assert ratings[0] is None and ratings[1].label == "inaccuracy" and ratings[2] is None
     assert sorted(judge.asked) == sorted([fen_after(SANS[:1]), fen_after(SANS[:2])])
 
 

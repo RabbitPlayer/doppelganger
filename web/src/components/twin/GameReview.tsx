@@ -165,7 +165,7 @@ export function GameReview({ platform, username, speed, you, game, fromPly, toke
         {n === 0
           ? t("Your better twin wouldn't have changed much in this game.", "Двойник посильнее почти ничего не изменил бы в этой партии.")
           : t(
-              `The moves that cost you most, biggest first, and what Twin +200 (rated ${review.better_elo}) would have played instead.`,
+              `The moves that cost you most, worst first, and what Twin +200 (rated ${review.better_elo}) would have played instead.`,
               `Ходы, которые стоили тебе дороже всего, начиная с самого важного, и что вместо них сыграл бы двойник +200 (рейтинг ${review.better_elo}).`,
             )}
       </p>
@@ -178,6 +178,7 @@ export function GameReview({ platform, username, speed, you, game, fromPly, toke
               index={i + 1}
               platform={platform}
               username={username}
+              speed={speed}
               you={you}
               onPlayOn={onPlayOn}
             />

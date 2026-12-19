@@ -3,7 +3,14 @@
 import chess
 import pytest
 
-from app.twin.explain import explain
+from app.twin import explain as rules
+
+MASTER = 2800  # at this rating winning chances follow Lichess's formula
+
+
+def explain(board, played, cp_before, cp_after, best_line, reply_line, rating=MASTER, **better):
+    return rules.explain(board, played, cp_before, cp_after, best_line, reply_line, rating, **better)
+
 
 QUIET = chess.STARTING_FEN  # a calm position for the "worse" sentences: e4 hangs nothing
 
@@ -107,3 +114,8 @@ def test_fork_of_two_pieces_of_the_same_kind():
     kind, text = explain(board, "d3f5", 0, -500, [], ["b4c2", "e1e2", "c2a1"])
     assert kind == "fork"
     assert text == "This allows Nc2, which attacks both your rooks at once (a fork)."
+
+
+def test_the_winning_chances_in_the_sentence_fit_your_rating():
+    sentence = explain(chess.Board(QUIET), "e2e4", 1300, 112, [], [], rating=300)[1]
+    assert sentence == "This threw away most of your advantage (83% → 53%)."  # 99% → 60% for a master

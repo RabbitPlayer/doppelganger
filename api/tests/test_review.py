@@ -11,7 +11,8 @@ from .fixtures import FakeMaia, ScriptedJudge, fen_after, game, uci_moves
 
 GAME = "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4".split()  # White's (your) moves are plies 0, 2, 4, 6, 8
 MOVES = uci_moves(GAME)
-TWIN = Twin(speed="blitz", rating=1600, book=build_book([game("e4 e5")], "blitz"))
+MASTER = 2800  # at this rating winning chances follow Lichess's formula
+TWIN = Twin(speed="blitz", rating=MASTER, book=build_book([game("e4 e5")], "blitz"))
 
 
 def pos(ply: int) -> str:
@@ -54,8 +55,8 @@ def test_twin_plus200_move_is_maia_most_likely_kept_move():
     review = review_game(MOVES, chess.WHITE, TWIN, maia, judge)
     moment = next(m for m in review.moments if m.ply == 2)
     assert moment.better.uci == "f1c4" and moment.better.san == "Bc4"
-    assert (pos(2), 1800, 1600, "blitz") in maia.calls
-    assert review.better_elo == 1800
+    assert (pos(2), 3000, 2800, "blitz") in maia.calls
+    assert review.better_elo == 3000
 
 
 def test_skips_moment_when_plus200_would_play_your_move():
@@ -140,24 +141,24 @@ def try_judge() -> ScriptedJudge:
     ("g7h7", "same", "That's the move you played in the game. Try something else."),
 ])
 def test_try_move_verdicts(move, verdict, message):
-    result = try_move(F48, move, "g7h7", try_judge())
+    result = try_move(F48, move, "g7h7", try_judge(), MASTER)
     assert (result.verdict, result.message) == (verdict, message)
     assert result.win_best == pytest.approx(99.2, abs=0.1)
 
 
 def test_try_move_promotion():
-    result = try_move("8/4P3/8/8/8/8/k7/4K3 w - - 0 1", "e7e8q", "e1d1", ScriptedJudge())
+    result = try_move("8/4P3/8/8/8/8/k7/4K3 w - - 0 1", "e7e8q", "e1d1", ScriptedJudge(), MASTER)
     assert result.san == "e8=Q"
 
 
 @pytest.mark.parametrize("fen, move", [(F48, "g7a1"), ("not a position", "e2e4"), (F48, "zz")])
 def test_try_move_rejects_bad_input(fen, move):
     with pytest.raises(ValueError):
-        try_move(fen, move, "g7h7", try_judge())
+        try_move(fen, move, "g7h7", try_judge(), MASTER)
 
 
 def test_try_move_without_engine_is_none():
-    assert try_move(F48, "c5b6", "g7h7", NoEngine()) is None
+    assert try_move(F48, "c5b6", "g7h7", NoEngine(), MASTER) is None
 
 
 def test_a_draw_you_could_only_claim_is_not_a_finished_game():
@@ -170,4 +171,43 @@ def test_a_draw_you_could_only_claim_is_not_a_finished_game():
         if san:
             board.push_san(san)
         cps[board.fen()] = 800 if board.turn == chess.WHITE else -800
-    assert score_game(uci_moves(sans), chess.WHITE, ScriptedJudge(cps)) == []
+    assert score_game(uci_moves(sans), chess.WHITE, ScriptedJudge(cps), MASTER) == []
+
+
+# The moments follow the same rules as the live move ratings (move_ratings.question_mark).
+
+
+def rated(rating):
+    return Twin(speed="blitz", rating=rating, book=build_book([game("e4 e5")], "blitz"))
+
+
+OPEN = "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Kf1 d6 a3 Ba5 h3 O-O".split()  # past theory from 7.Kf1 on
+
+
+def test_blunders_come_before_bigger_drops_in_a_decided_game():
+    # 8.a3 loses the lead (a blunder); 9.h3 allows mate, but the game was already lost by then.
+    at = lambda ply: fen_after(OPEN[:ply])  # noqa: E731
+    judge = ScriptedJudge({at(14): 150, at(15): 400, at(16): -700, at(17): 99_990})
+    drops = score_game(uci_moves(OPEN), chess.WHITE, judge, 300)
+    assert [(d.ply, d.label) for d in drops] == [(14, "mistake"), (16, "inaccuracy")]
+    assert drops[0].drop < drops[1].drop
+
+
+def test_the_same_game_has_fewer_moments_for_a_beginner():
+    judge = ScriptedJudge({fen_after(OPEN[:15]): 130})  # 8.a3 costs about a pawn
+    assert [m.ply for m in review_game(uci_moves(OPEN), chess.WHITE, rated(2000), FakeMaia(), judge).moments] == [14]
+    assert review_game(uci_moves(OPEN), chess.WHITE, rated(300), FakeMaia(), judge).moments == []
+
+
+def test_the_numbers_shown_fit_your_rating():
+    judge = ScriptedJudge({fen_after(OPEN[:15]): 600})
+    strong, beginner = (review_game(uci_moves(OPEN), chess.WHITE, rated(r), FakeMaia(), judge).moments[0]
+                        for r in (2000, 300))
+    assert strong.played.win < 16 and 30 < beginner.played.win < 35
+    assert strong.drop > beginner.drop
+
+
+def test_try_again_uses_your_rating_too():
+    judge = ScriptedJudge({F48: 0, after(F48, "c5b6"): 130, after(F48, "g7h7"): 900})
+    assert try_move(F48, "c5b6", "g7h7", judge, 2000).verdict == "better"  # an inaccuracy or worse
+    assert try_move(F48, "c5b6", "g7h7", judge, 300).verdict == "good"

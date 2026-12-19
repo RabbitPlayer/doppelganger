@@ -100,12 +100,12 @@ def test_explanations_are_russian_with_the_right_endings():
     with language("ru"):
         # 48.Rh7 bxc5+ 49.Ke5 Nxh7: the rook can be taken for free
         kind, text = explain(board, "g7h7" if board.piece_at(chess.G7) else uci_moves(REVIEW_GAME)[94], 600, -700, [],
-                             ["b6c5", "d4e5", "f6h7"])
+                             ["b6c5", "d4e5", "f6h7"], 1500)
         assert_russian(text)
         assert kind == "hanging_moved" and "ладья" in text and "конь" in text and "её" in text
         for before, after, lines in ((0, -99_999, []), (0, -99_997, []), (99_998, 0, []), (500, 200, []), (500, 0, []),
                                      (100, 0, []), (0, -300, []), (-300, -600, [])):
-            assert_russian(explain(chess.Board(), "a2a3", before, after, lines, [])[1])
+            assert_russian(explain(chess.Board(), "a2a3", before, after, lines, [], 1500)[1])
 
 
 def test_review_and_try_again_sentences_are_russian():
@@ -115,7 +115,7 @@ def test_review_and_try_again_sentences_are_russian():
         assert "коня" in text and "3%" in text and "ниже 1100" in text
         start = chess.STARTING_FEN
         for move in ("e2e4", "f2f3"):
-            result = try_move(start, move, "f2f3", ScriptedJudge({start: 30}))
+            result = try_move(start, move, "f2f3", ScriptedJudge({start: 30}), 1500)
             assert_russian(result.message)
 
 
