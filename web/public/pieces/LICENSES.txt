@@ -1,7 +1,7 @@
 Doppelganger: the chess piece sets, who drew them, and their licences
 =====================================================================
 Our changes (scripts/build-pieces.mjs): the 12 drawings of a set are put into one file. The themes' own sets, listed
-under "Recoloured by us", also have other colours, and some have a glow drawn around the pieces.
+under "Recoloured by us", also have other colours.
 Celtic, Fantasy, Regal, Chestnut and Toy were taken from Lichess's collection
 (https://github.com/lichess-org/lila, public/piece). Thank you all!
 
@@ -16,9 +16,7 @@ rhosgfx.svg    by RhosGFX, CC0 1.0 (public domain), https://creativecommons.org/
                https://rhosgfx.itch.io/
 
 Recoloured by us, under the licence of the original:
-  bloodmoon.svg, neonsign.svg   from "Spatial" by Maurizio Monge (MIT)
-  rosewindow.svg                from "Fantasy" by Maurizio Monge (MIT)
-  velvet.svg, plasma.svg        from "Celtic" by Maurizio Monge (MIT)
+  velvet.svg                    from "Celtic" by Maurizio Monge (MIT)
   voltage.svg                   from "Chessnut" by Alexis Luengas (Apache License 2.0)
 
 

@@ -10,7 +10,7 @@ export function Mirror({ text, maxRem }: { text: string; maxRem: number }) {
         style={{ fontSize: `calc(min(${maxRem}rem, ${(97 / displayEms(text)).toFixed(2)}cqw) * var(--mirror-scale, 1))` }}
       >
         <h1 className="relative z-10">{text}</h1>
-        <div aria-hidden="true" className="reflection mt-[var(--reflection-gap,-0.08em)]">
+        <div aria-hidden="true" className="reflection -mt-[0.08em]">
           {text}
         </div>
       </div>

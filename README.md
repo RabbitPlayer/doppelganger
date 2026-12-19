@@ -21,7 +21,10 @@ Enter a Lichess or Chess.com username and you get:
 - an **after-game review**: "3 moments where your better twin played differently". Stockfish finds the
   moves that cost you the most winning chances, Twin +200 (Maia-2) shows what it would have played, and one
   plain sentence says why ("This put your rook on h7 where your twin's knight can take it for free."). Try
-  the position again as a puzzle, then play on from there against your twin. There's also a Resign button.
+  the position again as a puzzle, then play on from there against your twin. There's also a Resign button;
+- **your own look**: the "Look" button has two themes that change the whole site (Velvet and High Voltage), board
+  colours and free piece sets. Your choice is remembered. The artists and licences are on the `/credits` page and in
+  [`LICENSES.txt`](web/public/pieces/LICENSES.txt).
 
 **How much does the twin play like you?** We hide a player's newest 10% of games, build the twin from
 the rest, and count how often it picks the move they actually played. For the founder's Chess.com account

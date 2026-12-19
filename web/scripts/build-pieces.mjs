@@ -12,37 +12,17 @@ const TO = "public/pieces";
 const CELL = 100;
 
 // The themes' own pieces: a free set in other colours. For each side: the body from its light to its dark end, the lines
-// inside, the outline, and a glow around it. The glow is part of the picture, so it costs the page nothing.
+// inside, and the outline.
 const RECOLOURED = {
-  bloodmoon: {
-    from: "spatial",
-    w: { light: "#fffaf2", dark: "#e0d2d5", line: "#2a1220", edge: "#1a0a14" },
-    b: { light: "#3d0d1c", dark: "#0e050b", line: "#e8465a", edge: "#12060d", glow: "#ff2c47" },
-  },
-  rosewindow: {
-    from: "fantasy",
-    w: { light: "#fffdf2", dark: "#efcf93", line: "#3a1410", edge: "#1d0709" },
-    b: { light: "#271026", dark: "#10050d", line: "#eeb052", edge: "#140509" },
-  },
   velvet: {
     from: "celtic",
     w: { light: "#fffdf8", dark: "#e6cdbb", line: "#5a1420", edge: "#3a0912" },
     b: { light: "#31121a", dark: "#120407", line: "#d9a27f", edge: "#0d0204" },
   },
-  neonsign: {
-    from: "spatial",
-    w: { light: "#ffffff", dark: "#b5f1ff", line: "#08306a", edge: "#08255e", glow: "#39d7ff" },
-    b: { light: "#0c1546", dark: "#050921", line: "#8fd0ff", edge: "#7fb9ff", glow: "#2a6bff" },
-  },
   voltage: {
     from: "chessnut",
     w: { fill: "#ffffff", ink: "#0a1a7a" },
     b: { fill: "#63f3ff", ink: "#050c4a" },
-  },
-  plasma: {
-    from: "celtic",
-    w: { light: "#ffffff", dark: "#a9ecff", line: "#123a9c", edge: "#0a2273", glow: "#9af0ff" },
-    b: { light: "#26148c", dark: "#08042e", line: "#58e6ff", edge: "#050220", glow: "#3fd8ff" },
   },
 };
 
@@ -60,11 +40,7 @@ function recolour(svg, side, c) {
     .replace(/stroke:#000/g, `stroke:${c.line}`);
   const outline = svg.match(/<path id="boundary"[^>]*>/)[0];
   const shape = outline.match(/ d="[^"]+"/)[0];
-  const ring = (width, color, opacity = 1) =>
-    `<path${shape} fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" opacity="${opacity}"/>`;
-  const glow = c.glow ? ring(110, c.glow, 0.12) + ring(82, c.glow, 0.18) + ring(58, c.glow, 0.35) : "";
-  svg = svg.replace(outline, glow + ring(c.glow ? 46 : 35, c.edge));
-  return c.glow ? svg.replace(/viewBox="0 0 (\d+)[^"]*"/, 'viewBox="-28 -28 990 990"') : svg;
+  return svg.replace(outline, `<path${shape} fill="none" stroke="${c.edge}" stroke-width="35" stroke-linejoin="round"/>`);
 }
 
 /** One piece as a nested <svg>. Its ids and class names get a prefix: the same names are used in every piece. */

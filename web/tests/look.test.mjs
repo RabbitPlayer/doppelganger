@@ -113,7 +113,7 @@ test("every board, piece set and theme has its styles, names and pictures", asyn
 });
 
 test("every piece set has an author and a licence that allows any use", async () => {
-  const { PIECE_SETS } = await load();
+  const { PIECE_SETS, THEMES } = await load();
   const licences = readFileSync("public/pieces/LICENSES.txt", "utf8");
   for (const [set, { author, licence }] of Object.entries(PIECE_SETS)) {
     assert.ok(author && licences.includes(author), set);
@@ -121,6 +121,9 @@ test("every piece set has an author and a licence that allows any use", async ()
   }
   // every original is offered; the rest are the themes' own, made from them
   const originals = readdirSync("assets/pieces");
+  // and nothing is left over from a set or theme that's gone
+  assert.deepEqual(readdirSync("public/pieces").sort(), ["LICENSES.txt", ...Object.keys(PIECE_SETS).map((set) => `${set}.svg`)].sort());
+  assert.deepEqual(readdirSync("public/themes").sort(), Object.keys(THEMES).filter((name) => name !== "classic").map((name) => `${name}.svg`).sort());
   for (const set of originals) assert.ok(set in PIECE_SETS, set);
   const made = readFileSync("scripts/build-pieces.mjs", "utf8");
   for (const set of Object.keys(PIECE_SETS)) assert.ok(licences.includes(`${set}.svg`), `${set} is missing in LICENSES.txt`);

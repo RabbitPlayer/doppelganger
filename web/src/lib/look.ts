@@ -11,12 +11,8 @@ export const BOARDS = {
   sage: { name: names("Sage", "Шалфей") },
   plum: { name: names("Plum", "Слива") },
   slate: { name: names("Slate", "Графит") },
-  bloodmoon: { name: names("Moonlit", "Под луной") },
-  rosewindow: { name: names("Ruby glass", "Рубин") },
   velvet: { name: names("Velvet", "Бархат") },
-  neonsign: { name: names("Midnight", "Полночь") },
   voltage: { name: names("Voltage", "Ток") },
-  plasma: { name: names("Plasma", "Плазма") },
 } as const satisfies Record<string, { name: Names }>;
 
 // Only sets that allow any use, also in a paid product. Full licence texts: public/pieces/LICENSES.txt.
@@ -38,12 +34,8 @@ export const PIECE_SETS = {
   spatial: { name: names("Regal", "Корона"), ...CHESS_ART },
   rhosgfx: { name: names("Toy", "Игрушки"), author: "RhosGFX", licence: "CC0 1.0", link: "https://rhosgfx.itch.io/" },
   // The themes' own: the sets above in other colours (scripts/build-pieces.mjs)
-  bloodmoon: { name: names("Thorns", "Шипы"), ...CHESS_ART },
-  rosewindow: { name: names("Cathedral", "Собор"), ...CHESS_ART },
   velvet: { name: names("Lacquer", "Лак"), ...CHESS_ART },
-  neonsign: { name: names("Tubes", "Неон"), ...CHESS_ART },
   voltage: { name: names("Voltage", "Ток"), ...CHESSNUT },
-  plasma: { name: names("Plasma", "Плазма"), ...CHESS_ART },
 } as const satisfies Record<string, { name: Names; author: string; licence: string; link: string }>;
 
 export type BoardName = keyof typeof BOARDS;
@@ -52,16 +44,12 @@ export type PieceSet = keyof typeof PIECE_SETS;
 // A theme dresses the whole page and brings its own board and pieces; you can still pick others.
 export const THEMES = {
   classic: { name: names("Classic", "Классика"), board: "mist", pieces: "classic" },
-  bloodmoon: { name: names("Blood Moon", "Кровавая луна"), board: "bloodmoon", pieces: "bloodmoon" },
-  rosewindow: { name: names("Rose Window", "Витраж"), board: "rosewindow", pieces: "rosewindow" },
   velvet: { name: names("Velvet", "Бархат"), board: "velvet", pieces: "velvet" },
-  neonsign: { name: names("Neon Sign", "Неоновая вывеска"), board: "neonsign", pieces: "neonsign" },
   voltage: { name: names("High Voltage", "Высокое напряжение"), board: "voltage", pieces: "voltage" },
-  plasma: { name: names("Plasma", "Плазма"), board: "plasma", pieces: "plasma" },
 } as const satisfies Record<string, { name: Names; board: BoardName; pieces: PieceSet }>;
 
 export type ThemeName = keyof typeof THEMES;
-/** null: the theme's own board or pieces; for effects (sparks, glows), what the computer asks for. */
+/** null: the theme's own board or pieces; for effects (sparks), what the computer asks for. */
 export type Look = { theme: ThemeName; board: BoardName | null; pieces: PieceSet | null; effects: boolean | null };
 
 export const FIRST_LOOK: Look = { theme: "classic", board: null, pieces: null, effects: null };
@@ -76,7 +64,7 @@ export function shown(look: Look): { theme: ThemeName; board: BoardName; pieces:
   return { theme: look.theme, board: look.board ?? theme.board, pieces: look.pieces ?? theme.pieces };
 }
 
-/** Are sparks and glows on? Your choice, else "reduced motion" in the computer's settings turns them off. */
+/** Are the sparks on? Your choice, else "reduced motion" in the computer's settings turns them off. */
 export function effectsOn(look: Look = getLook()): boolean {
   return look.effects ?? !matchMedia("(prefers-reduced-motion: reduce)").matches;
 }

@@ -115,23 +115,11 @@
 [data-pieces="rhosgfx"] {
   --pieces: url("/pieces/rhosgfx.svg");
 }
-[data-pieces="bloodmoon"] {
-  --pieces: url("/pieces/bloodmoon.svg");
-}
-[data-pieces="rosewindow"] {
-  --pieces: url("/pieces/rosewindow.svg");
-}
 [data-pieces="velvet"] {
   --pieces: url("/pieces/velvet.svg");
 }
-[data-pieces="neonsign"] {
-  --pieces: url("/pieces/neonsign.svg");
-}
 [data-pieces="voltage"] {
   --pieces: url("/pieces/voltage.svg");
-}
-[data-pieces="plasma"] {
-  --pieces: url("/pieces/plasma.svg");
 }
 
 .piece {
@@ -162,14 +150,6 @@
 }
 .piece[data-p^="b"] {
   background-position-y: 100%;
-}
-/* Light behind Black's pieces, for a board too dark for them (themes.css). */
-[data-piece] .piece[data-p^="b"] {
-  border-radius: 50%;
-  background-color: transparent;
-}
-[data-piece]:has(.piece[data-p^="b"]) {
-  background: var(--backlight, none);
 }
 
 /* A move starts quickly and lands softly. The board library sets only the duration (PlayBoard), as an inline style. */

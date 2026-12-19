@@ -42,7 +42,6 @@ const BOARD_STYLE = {
   borderRadius: "10px",
   boxShadow: "var(--board-shadow)",
 };
-const TEXTURE = { backgroundImage: "var(--board-texture, none)", boxShadow: "var(--board-line, none)" };
 // The last move: a tint on the square it left, a stronger one and a frame on the square it reached.
 const LAST_FROM = { background: "var(--board-from)" };
 const LAST_TO = { background: "var(--board-to)", boxShadow: "inset 0 0 0 0.6cqw var(--board-ring)" };
@@ -101,7 +100,7 @@ export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove
     if (!canMove) return;
     const sq = square as Square;
     if (selected && selected !== sq && tryMove(selected, sq)) return;
-    // Ask our own position, not the board library: while pieces glide, it still has the old one and the tap got lost.
+    // Ask our own position, not the board library: while pieces glide, it still has the old one.
     if (view.get(sq)?.color === you && sq !== selected) setSelection({ fen, square: sq });
     else setSelection(null);
   }
@@ -147,8 +146,8 @@ export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove
           arrows: arrows ?? [],
           allowDragging: canMove,
           animationDurationInMs: MOVE_MS,
-          lightSquareStyle: { backgroundColor: "var(--board-light)", ...TEXTURE },
-          darkSquareStyle: { backgroundColor: "var(--board-dark)", ...TEXTURE },
+          lightSquareStyle: { backgroundColor: "var(--board-light)" },
+          darkSquareStyle: { backgroundColor: "var(--board-dark)" },
           lightSquareNotationStyle: { color: "var(--board-label-on-light)", fontWeight: 600 },
           darkSquareNotationStyle: { color: "var(--board-label-on-dark)", fontWeight: 600 },
           boardStyle: { ...BOARD_STYLE },

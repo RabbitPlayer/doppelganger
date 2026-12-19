@@ -36,15 +36,11 @@ MEASURE = """(async () => {
   const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   const el = document.createElement('div'); document.body.append(el);
   const canvas = new OffscreenCanvas(size, size), ctx = canvas.getContext('2d', { willReadFrequently: true });
-  const squares = {}, backlit = {};
+  const squares = {};
   for (const board of boards) {
     el.dataset.board = board;
     const css = getComputedStyle(el), v = n => css.getPropertyValue(n).trim();
     squares[board] = {};
-    if (v('--backlight-color')) {
-      ctx.fillStyle = v('--backlight-color'); ctx.fillRect(0, 0, size, size);
-      backlit[board] = light(...[...ctx.getImageData(5, 5, 1, 1).data].slice(0, 3));
-    }
     for (const base of ['light', 'dark']) for (const tint of ['', 'from', 'to', 'selected']) {
       ctx.clearRect(0, 0, size, size);
       for (const color of [v('--board-' + base), tint && v('--board-' + tint)]) if (color) { ctx.fillStyle = color; ctx.fillRect(0, 0, size, size); }
@@ -71,8 +67,7 @@ MEASURE = """(async () => {
       const body = part(parts.body, 0.5);
       bodies[side + p] = body;
       for (const board of boards) for (const [square, rgb] of Object.entries(squares[board])) {
-        // some boards put a light behind Black's pieces (except their own set)
-        const l = side === 'b' && backlit[board] && set !== board ? backlit[board] : light(...rgb);
+        const l = light(...rgb);
         // a third of the outline, or half of the inside, has to stand out this much
         const rim = part(parts.rim.map(v => contrast(v, l)), 0.67);
         out.push({ set, board, square, piece: side + p, contrast: Math.max(contrast(body, l), rim) });

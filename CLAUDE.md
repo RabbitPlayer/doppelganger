@@ -263,7 +263,7 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
 - **Rule**: an endpoint that reads a saved file without importing games first must call `_check_username`.
 - Checks: 248 pytest tests; strange names checked on the live server before and after the deploy.
 
-### Session 9 (2026-12-19): fairer move ratings (live), looks and themes (waiting for the founder's pick)
+### Session 9 (2026-12-19): fairer move ratings, looks and two themes (all live)
 
 - The 287-rated friend: twin strength is OK ("still smart, but fine"). **Keep it as it is.**
 - Part 1, move ratings (**live**, commit `97ca8ad`): labels use winning chances *at the player's own rating* (`win_chances(cp, rating)`,
@@ -271,14 +271,15 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   and Try again: `question_mark()` in `move_ratings.py`: inaccuracy 5+, mistake 10+, blunder 20+ points; in a decided game (5+ pawns) and
   for known theory (`theory.txt`, built by `scripts/build_theory.py`) at most an inaccuracy. Blunders per game: 2-4 -> about 1.
   Numbers in `docs/twin-quality.md`; `scripts/label_rates.py` measures them.
-- Parts 2 + 3 are on branch **`looks`** (pushed, not deployed: `web/vercel.json` switches deployments of that branch off; **remove
-  that file when merging**).
+- Parts 2 + 3, looks and themes (**live**, merged into main 2026-12-19; website only, the Space didn't change):
   - `web/src/lib/look.ts` lists boards, piece sets and themes; `looks.css` / `themes.css` hold their colours; `<html>` gets
     `data-theme / data-board / data-pieces / data-effects` from a small script in `<head>`, so nothing flashes. Saved in `localStorage` key `look`.
   - Pieces: one picture per set (`npm run pieces`; originals in `web/assets/pieces/`), theme pictures: `npm run art`. **Only sets that allow
     any use** (BSD, MIT, Apache, CC0; no non-commercial, no GPL); authors in `public/pieces/LICENSES.txt` and on `/credits`.
-  - Six themes to choose from: Crimson = `bloodmoon`, `rosewindow`, `velvet`; Neon Blue = `neonsign`, `voltage`, `plasma`. The founder picks;
-    then delete the others (look.ts, themes.css, looks.css, build-pieces.mjs, build-art.mjs, fonts in layout.tsx, LICENSES.txt, public files).
+  - Themes: Classic, **Velvet** (`velvet`, crimson) and **High Voltage** (`voltage`, neon blue): the founder's picks out of six. The other four
+    were deleted; they are still in git history (commit "Six themes to choose from"). A new theme needs: look.ts, themes.css (its rule must
+    come after the shared `[data-theme]:where(...)` rule, which is kept weak on purpose), build-pieces.mjs, build-art.mjs, its font in
+    layout.tsx, LICENSES.txt; `npm test` fails if a set or theme has a missing or leftover file.
   - Fixed on the way: a tap on a piece that was still gliding got lost (it counted for the square the piece had left).
   - `api/scripts/look_check.py`: every piece on every board has contrast 3+ at phone size, picking, remembering, gliding; `--shots
     theme:board:pieces` takes pictures. `ui_check.py --theme NAME` plays a game in a theme. `npm test` checks text contrast (4.5+).
@@ -292,17 +293,16 @@ commit `6cd25b0`; deployed by hand with `deploy_space.py`). No open branches; no
 - Style Report (Lichess + Chess.com) with brilliant moves and the share card; twin bot (Twin / +100 / +200) with fewer repeats
   and weaker play under 750; live move ratings switch; after-game review with Try again and Play on.
 - The whole site in Russian and English (EN / RU switch), the new fonts, and sounds with a 🔊 / 🔇 button.
+- The Look button: themes Velvet and High Voltage, 7 boards, 8 piece sets, gliding pieces, a clear last move.
 - Checked live on 2026-12-18 with a simulated phone and desktop: full games in RU and EN (review, Try again, Play on, a sound for
   every move), home and both report pages. Not yet checked: the sounds on a real phone.
 
 ### Next steps (in order)
 
-1. **Themes**: the founder picks one Crimson and one Neon Blue theme; delete the rest, merge `looks` into main (remove `web/vercel.json`),
-   check live, add the looks to the README.
-2. **User feedback on the Russian version**: show the live site to the 3 users again; is any Russian text confusing or
+1. **User feedback on the Russian version**: show the live site to the 3 users again; is any Russian text confusing or
    unnatural? Also ask about the sounds (on a real phone), Twin +200 (fair, too hard, still human?) and the review (are the
    sentences right, is "Try again" useful?). Fix wording and bugs before building anything new.
-3. **Then the next feature: accounts, saved games, progress chart** (MVP item 5).
+2. **Then the next feature: accounts, saved games, progress chart** (MVP item 5).
 
 Keep an eye on:
 - The first real wake-up of the Space after 48 h without visitors (not seen yet).
@@ -484,3 +484,4 @@ with the same `GAME_SECRET` (PowerShell: `$env:GAME_SECRET = "local-check"` in b
   Digits line up only where needed (`tabular-nums`). The Russian version says «ты».
 - 2026-12-18: Russian: no i18n package, both languages side by side in the code; «ты»; no past-tense verbs about the player
   (the site doesn't know their gender): "Твой ход: Nf3", not "ты сыграл"; move notation stays Nf3.
+- 2026-12-19: Themes: the founder picked Velvet (Crimson) and High Voltage (Neon Blue) from six variations. Classic stays the default.
