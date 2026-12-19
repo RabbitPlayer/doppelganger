@@ -253,10 +253,20 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   before the first tap. Tests: `npm test` in `web/` (Node's own test runner, no package); `ui_check.py` listens too: every
   move in the game must have made its own sound.
 
-### What's live now (end of session 7, 2026-12-18)
+### Session 8 (2026-12-19): username bug, fixed and live (Space commit `6cd25b0`)
+
+- `GET /twin/{site}/{user}/quality` built a file name from an unchecked username. On Windows a name with backslashes could
+  read a `.json` file outside `api/cache/`; on the live (Linux) server a very long name gave a 500. Now `quality_file`
+  refuses such names and the endpoint answers 404 "Unknown player." (`_check_username` in `main.py`, shared with the
+  brilliant-move endpoint).
+- `USERNAME_RE` ended in `$`, which in Python also allows a line break at the end of the name; it now ends in `\Z`.
+- **Rule**: an endpoint that reads a saved file without importing games first must call `_check_username`.
+- Checks: 248 pytest tests; strange names checked on the live server before and after the deploy.
+
+### What's live now (2026-12-19)
 
 https://doppelganger-rabbit.vercel.app (Vercel, redeployed by every push to main) + the private Space on CPU basic (app code from
-commit `7e3bac3`; deployed by hand with `deploy_space.py`). No open branches; nothing half-finished.
+commit `6cd25b0`; deployed by hand with `deploy_space.py`). No open branches; nothing half-finished.
 - Style Report (Lichess + Chess.com) with brilliant moves and the share card; twin bot (Twin / +100 / +200) with fewer repeats
   and weaker play under 750; live move ratings switch; after-game review with Try again and Play on.
 - The whole site in Russian and English (EN / RU switch), the new fonts, and sounds with a 🔊 / 🔇 button.
@@ -265,15 +275,12 @@ commit `7e3bac3`; deployed by hand with `deploy_space.py`). No open branches; no
 
 ### Next steps (in order)
 
-1. **Username bug (first)**: the move-match cache file name (`quality_file` in `app/twin/evaluate.py`) is built from the
-   username before any check, and `GET /twin/{site}/{user}/quality` doesn't check `USERNAME_RE` (the brilliant-move
-   endpoint does). Fix test-first like `test_brilliant_moves_endpoint`, then deploy the Space.
-2. **The 287 twin**: the friend rated 287 plays their twin. Still too strong -> tune `BEGINNER_*` in `player.py` (numbers in
+1. **The 287 twin**: the friend rated 287 plays their twin. Still too strong -> tune `BEGINNER_*` in `player.py` (numbers in
    "Session 7", item 2).
-3. **User feedback on the Russian version**: show the live site to the 3 users again; is any Russian text confusing or
+2. **User feedback on the Russian version**: show the live site to the 3 users again; is any Russian text confusing or
    unnatural? Also ask about the sounds (on a real phone), Twin +200 (fair, too hard, still human?) and the review (are the
    sentences right, is "Try again" useful?). Fix wording and bugs before building anything new.
-4. **Then the next feature: accounts, saved games, progress chart** (MVP item 5).
+3. **Then the next feature: accounts, saved games, progress chart** (MVP item 5).
 
 Keep an eye on:
 - The first real wake-up of the Space after 48 h without visitors (not seen yet).
