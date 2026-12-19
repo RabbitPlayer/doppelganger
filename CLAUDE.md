@@ -280,6 +280,9 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
     were deleted; they are still in git history (commit "Six themes to choose from"). A new theme needs: look.ts, themes.css (its rule must
     come after the shared `[data-theme]:where(...)` rule, which is kept weak on purpose), build-pieces.mjs, build-art.mjs, its font in
     layout.tsx, LICENSES.txt; `npm test` fails if a set or theme has a missing or leftover file.
+  - Live checks 2026-12-19: High Voltage on desktop, Velvet on a 390 px phone in Russian (full games, review, Try again, Play on), look_check
+    on both. Once, on the first visit right after the deploy, the play page's buttons didn't react for 60 s; not seen again in 32 fresh
+    visits (1.4-11 s) and not explained. Keep an eye on it.
   - Fixed on the way: a tap on a piece that was still gliding got lost (it counted for the square the piece had left).
   - `api/scripts/look_check.py`: every piece on every board has contrast 3+ at phone size, picking, remembering, gliding; `--shots
     theme:board:pieces` takes pictures. `ui_check.py --theme NAME` plays a game in a theme. `npm test` checks text contrast (4.5+).
@@ -289,7 +292,7 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
 ### What's live now (2026-12-19)
 
 https://doppelganger-rabbit.vercel.app (Vercel, redeployed by every push to main) + the private Space on CPU basic (app code from
-commit `6cd25b0`; deployed by hand with `deploy_space.py`). No open branches; nothing half-finished.
+commit `97ca8ad`; deployed by hand with `deploy_space.py`). No open branches; nothing half-finished.
 - Style Report (Lichess + Chess.com) with brilliant moves and the share card; twin bot (Twin / +100 / +200) with fewer repeats
   and weaker play under 750; live move ratings switch; after-game review with Try again and Play on.
 - The whole site in Russian and English (EN / RU switch), the new fonts, and sounds with a 🔊 / 🔇 button.

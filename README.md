@@ -26,6 +26,8 @@ Enter a Lichess or Chess.com username and you get:
   colours and free piece sets. Your choice is remembered. The artists and licences are on the `/credits` page and in
   [`LICENSES.txt`](web/public/pieces/LICENSES.txt).
 
+![The two themes: Velvet and High Voltage](docs/images/themes.png)
+
 **How much does the twin play like you?** We hide a player's newest 10% of games, build the twin from
 the rest, and count how often it picks the move they actually played. For the founder's Chess.com account
 (2,128 moves): **twin 54.9%**, plain Maia-2 49.9%, random moves 4.6%. Details: [`docs/twin-quality.md`](docs/twin-quality.md).

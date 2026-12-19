@@ -164,6 +164,8 @@ def check_picking(b: Browser, args, name: str) -> None:
         ".observe(document, { childList: true, subtree: true });"))
     open_page(b, args)
     assert json.loads(b.js("window.__first")) == now, f"before the first paint: {b.js('window.__first')}"
+    b.wait_for("performance.getEntriesByType('resource').some(e => e.name.includes('/pieces/'))")  # on the live site it takes a moment
+    time.sleep(1)  # time for a set that shouldn't be there
     loaded = b.js("performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('/pieces/')).map(n => n.split('/').at(-1))")
     assert loaded == ["celtic.svg"], f"downloaded pieces: {loaded}"
     assert not b.js("window.__errors?.length"), b.js("window.__errors")
