@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./looks.css";
+@import "./themes.css";
 
 /* Doppelganger design tokens: cool chessboard tones.
    Win/draw/loss colours were checked for colour-blind safety (blue vs orange, grey midpoint). */
@@ -11,6 +12,10 @@
   --color-win: #2563c9;
   --color-draw: #a3adb8;
   --color-loss: #d9480f;
+  --color-card: #ffffff; /* boxes that lie on the page */
+  --color-action: #1b2a41; /* main buttons, the chosen option */
+  --color-on-action: #f3f5f7;
+  --color-veil: #1b2a41; /* darkens the board behind a question */
 
   --font-display: var(--font-unbounded), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
@@ -18,32 +23,32 @@
 
 /* Headings. Unbounded is wide and bold, so its sizes are smaller than Tailwind's text-* of the same name. */
 @utility heading-lg {
-  font-family: var(--font-display);
-  font-size: 1rem;
+  font-family: var(--font-heading-small, var(--font-display));
+  font-size: calc(1rem * var(--heading-small-scale, var(--heading-scale, 1)));
   font-weight: 600;
   line-height: 1.4;
-  letter-spacing: -0.025em;
+  letter-spacing: var(--heading-spacing, -0.025em);
 }
 @utility heading-xl {
-  font-family: var(--font-display);
-  font-size: 1.0625rem;
+  font-family: var(--font-heading-small, var(--font-display));
+  font-size: calc(1.0625rem * var(--heading-small-scale, var(--heading-scale, 1)));
   font-weight: 600;
   line-height: 1.35;
-  letter-spacing: -0.025em;
+  letter-spacing: var(--heading-spacing, -0.025em);
 }
 @utility heading-2xl {
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: calc(1.25rem * var(--heading-scale, 1));
   font-weight: 600;
   line-height: 1.3;
-  letter-spacing: -0.025em;
+  letter-spacing: var(--heading-spacing, -0.025em);
 }
 @utility heading-3xl {
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: calc(1.5rem * var(--heading-scale, 1));
   font-weight: 600;
   line-height: 1.25;
-  letter-spacing: -0.025em;
+  letter-spacing: var(--heading-spacing, -0.025em);
 }
 
 body {
@@ -59,8 +64,9 @@ body {
 /* The twin: a faded upside-down copy under a name. */
 .reflection {
   transform: scaleY(-1);
-  -webkit-mask-image: linear-gradient(to top, rgb(0 0 0 / 0.35), transparent 70%);
-  mask-image: linear-gradient(to top, rgb(0 0 0 / 0.35), transparent 70%);
+  color: var(--reflection, var(--color-ink));
+  -webkit-mask-image: linear-gradient(to top, rgb(0 0 0 / var(--reflection-strength, 0.35)), transparent 70%);
+  mask-image: linear-gradient(to top, rgb(0 0 0 / var(--reflection-strength, 0.35)), transparent 70%);
   user-select: none;
 }
 
@@ -79,15 +85,16 @@ body {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 7px;
-  height: 7px;
-  margin: -3.5px 0 0 -3.5px;
-  border-radius: 1px;
-  background: var(--color-win);
+  width: var(--spark-width, 7px);
+  height: var(--spark-height, 7px);
+  margin: calc(var(--spark-height, 7px) / -2) 0 0 calc(var(--spark-width, 7px) / -2);
+  border-radius: var(--spark-radius, 1px);
+  clip-path: var(--spark-shape, none);
+  background: var(--spark-1, var(--color-win));
   opacity: 0;
 }
 .spark:nth-child(even) {
-  background: var(--color-loss);
+  background: var(--spark-2, var(--color-loss));
 }
 [data-effects="on"] .spark {
   animation: spark 900ms ease-out var(--d, 0ms) 2 both;
@@ -99,6 +106,6 @@ body {
   }
   100% {
     opacity: 0;
-    transform: rotate(var(--a)) translateY(-48px) scale(0.4);
+    transform: rotate(var(--a)) translateY(var(--spark-reach, -48px)) scale(0.4);
   }
 }

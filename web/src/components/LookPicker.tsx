@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
-import { BOARDS, type BoardName, effectsOn, FIRST_LOOK, getLook, onLookChange, PIECE_SETS, type PieceSet, setLook, shown } from "@/lib/look";
+import { BOARDS, type BoardName, effectsOn, FIRST_LOOK, getLook, onLookChange, PIECE_SETS, type PieceSet, setLook, shown, type ThemeName, THEMES } from "@/lib/look";
 
 import { useT } from "./Language";
 
@@ -33,6 +33,19 @@ export function LookPicker() {
         aria-label={t("Look", "Вид")}
         className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[52dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border-2 border-ink/15 bg-paper p-5 text-ink shadow-2xl sm:inset-x-auto sm:top-16 sm:right-6 sm:bottom-auto sm:max-h-[80dvh] sm:w-[25rem] sm:rounded-2xl"
       >
+        <Options
+          title={t("Theme", "Тема")}
+          names={Object.keys(THEMES) as ThemeName[]}
+          current={now.theme}
+          label={(name) => t(...THEMES[name].name)}
+          onPick={(theme) => setLook({ theme, board: null, pieces: null })} // a theme brings its own board and pieces
+          sample={(name) => (
+            <span data-theme={name} data-board={THEMES[name].board} className="grid h-full grid-cols-2 bg-paper">
+              <span className="flex items-center justify-center font-display text-xl leading-none font-extrabold text-ink">D</span>
+              <Squares />
+            </span>
+          )}
+        />
         <Options
           title={t("Board", "Доска")}
           names={Object.keys(BOARDS) as BoardName[]}

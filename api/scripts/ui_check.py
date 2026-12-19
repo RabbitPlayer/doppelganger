@@ -382,6 +382,7 @@ def main() -> None:
     parser.add_argument("--ratings", action="store_true",
                         help="turn on 'Show move ratings' and check the marks, the badges and that the review agrees")
     parser.add_argument("--lang", choices=["en", "ru"], default="en", help="which language of the site to check")
+    parser.add_argument("--theme", help="play in this theme (a name from web/src/lib/look.ts)")
     args = parser.parse_args()
     global LANG
     LANG = args.lang
@@ -400,6 +401,9 @@ def main() -> None:
         b.send("Network.setCookie", name="lang", value=LANG, url=args.site)  # as the RU / EN switch does
         b.send("Page.enable")  # or the next line does nothing
         b.send("Page.addScriptToEvaluateOnNewDocument", source=RECORD_SOUNDS)
+        if args.theme:
+            b.send("Page.addScriptToEvaluateOnNewDocument",
+                   source=f"localStorage.setItem('look', '{json.dumps({'theme': args.theme, 'effects': True})}')")
         b.send("Page.navigate", url=f"{args.site}/play/{args.platform}/{args.username}")
         # The page streams in: wait until the button is on screen, not just in the page's hidden part.
         b.wait_for(f"[...document.querySelectorAll('button')].some(b => b.textContent.trim() === '{say('Start game')}'"

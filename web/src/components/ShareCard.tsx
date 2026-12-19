@@ -85,7 +85,7 @@ export function ShareCard({
                     aria-pressed={active}
                     onClick={() => setSpeed(r.speed)}
                     className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
-                      active ? "bg-ink text-paper" : "hover:bg-ink/10"
+                      active ? "bg-action text-on-action" : "hover:bg-ink/10"
                     }`}
                   >
                     {speedName(r.speed, t)} {r.rating}
@@ -98,7 +98,7 @@ export function ShareCard({
         )}
 
         <div className="mt-5 flex flex-wrap gap-3">
-          <a href={downloadUrl} download className="rounded-lg bg-ink px-5 py-3 font-semibold text-paper hover:bg-ink/90">
+          <a href={downloadUrl} download className="rounded-lg bg-action px-5 py-3 font-semibold text-on-action hover:bg-action/90">
             {t("Download image", "Скачать картинку")}
           </a>
           <CopyLinkButton path={sharePath} />

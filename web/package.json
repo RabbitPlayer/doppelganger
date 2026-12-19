@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test tests/*.test.mjs",
-    "pieces": "node scripts/build-pieces.mjs"
+    "pieces": "node scripts/build-pieces.mjs",
+    "art": "node scripts/build-art.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

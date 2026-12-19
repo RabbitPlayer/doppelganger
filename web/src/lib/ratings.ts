@@ -5,15 +5,15 @@ import { type Lang, type Words, withLang } from "./i18n";
 
 export type RatingLabel = "brilliant" | "great" | "best" | "good" | "inaccuracy" | "mistake" | "blunder";
 
-// The mark tells the labels apart without colour. All colours are readable on white and under white text.
+// The mark tells the labels apart without colour. The colours are in app/looks.css and themes.css.
 export const RATINGS: Record<RatingLabel, { mark: string; name: Words; color: string; meaning: Words }> = {
-  brilliant: { mark: "!!", name: ["Brilliant", "Блестящий ход"], color: "#0e7490", meaning: ["a good sacrifice few players would find", "хорошая жертва, которую мало кто нашёл бы"] },
-  great: { mark: "!", name: ["Great", "Отличный ход"], color: "#2563c9", meaning: ["the only good move", "единственный хороший ход"] },
-  best: { mark: "★", name: ["Best", "Лучший ход"], color: "#1b2a41", meaning: ["as good as the engine's choice", "не хуже выбора движка"] },
-  good: { mark: "✓", name: ["Good", "Хороший ход"], color: "#566376", meaning: ["nearly as good as the best move", "почти как лучший"] },
-  inaccuracy: { mark: "?!", name: ["Inaccuracy", "Неточность"], color: "#a16207", meaning: ["lost 5 to 10% of the winning chances", "минус 5–10% шансов на победу"] },
-  mistake: { mark: "?", name: ["Mistake", "Ошибка"], color: "#c2410c", meaning: ["lost 10 to 20%", "минус 10–20%"] },
-  blunder: { mark: "??", name: ["Blunder", "Зевок"], color: "#b91c1c", meaning: ["lost 20% or more", "минус 20% или больше"] },
+  brilliant: { mark: "!!", name: ["Brilliant", "Блестящий ход"], color: "var(--rate-brilliant)", meaning: ["a good sacrifice few players would find", "хорошая жертва, которую мало кто нашёл бы"] },
+  great: { mark: "!", name: ["Great", "Отличный ход"], color: "var(--rate-great)", meaning: ["the only good move", "единственный хороший ход"] },
+  best: { mark: "★", name: ["Best", "Лучший ход"], color: "var(--rate-best)", meaning: ["as good as the engine's choice", "не хуже выбора движка"] },
+  good: { mark: "✓", name: ["Good", "Хороший ход"], color: "var(--rate-good)", meaning: ["nearly as good as the best move", "почти как лучший"] },
+  inaccuracy: { mark: "?!", name: ["Inaccuracy", "Неточность"], color: "var(--rate-inaccuracy)", meaning: ["lost 5 to 10% of the winning chances", "минус 5–10% шансов на победу"] },
+  mistake: { mark: "?", name: ["Mistake", "Ошибка"], color: "var(--rate-mistake)", meaning: ["lost 10 to 20%", "минус 10–20%"] },
+  blunder: { mark: "??", name: ["Blunder", "Зевок"], color: "var(--rate-blunder)", meaning: ["lost 20% or more", "минус 20% или больше"] },
 };
 
 export type RatingsAnswer = {

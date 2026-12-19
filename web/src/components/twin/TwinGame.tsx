@@ -268,7 +268,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
             <button
               type="button"
               onClick={newGame}
-              className="rounded-lg bg-ink px-6 py-3 font-semibold text-paper hover:bg-ink/90 lg:hidden"
+              className="rounded-lg bg-action px-6 py-3 font-semibold text-on-action hover:bg-action/90 lg:hidden"
             >
               {running ? t("New game", "Новая партия") : t("Start game", "Начать партию")}
             </button>
@@ -417,7 +417,7 @@ export function TwinGame({ info }: { info: TwinInfo }) {
           <button
             type="button"
             onClick={newGame}
-            className="rounded-lg bg-ink px-6 py-3 font-semibold text-paper hover:bg-ink/90"
+            className="rounded-lg bg-action px-6 py-3 font-semibold text-on-action hover:bg-action/90"
           >
             {running ? t("New game", "Новая партия") : t("Start game", "Начать партию")}
           </button>
@@ -529,7 +529,7 @@ function Choices({
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={`rounded-lg border-2 px-3 py-1.5 text-sm font-semibold ${
-            o.value === value ? "border-ink bg-ink text-paper" : "border-ink/20 hover:border-ink"
+            o.value === value ? "border-ink bg-action text-on-action" : "border-ink/20 hover:border-ink"
           }`}
         >
           {o.label}

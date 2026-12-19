@@ -54,8 +54,8 @@ export default async function Credits() {
         </ul>
         <p className="mt-3 text-sm text-ink/80">
           {t(
-            "We only put the drawings of each set into one file. All but the Classic set come from Lichess's open collection.",
-            "Мы только собрали рисунки каждого набора в один файл. Все наборы, кроме «Классики», взяты из открытой коллекции Lichess.",
+            "We put the drawings of each set into one file and gave the themes' own sets new colours. All but the Classic set come from Lichess's open collection.",
+            "Мы собрали рисунки каждого набора в один файл, а наборы для тем перекрасили. Все наборы, кроме «Классики», взяты из открытой коллекции Lichess.",
           )}{" "}
           <a href="/pieces/LICENSES.txt" className="underline">
             {t("Full licence texts", "Полные тексты лицензий")}

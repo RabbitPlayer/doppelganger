@@ -42,10 +42,10 @@ export function HighlightCard({ highlight, index, you, idPrefix = "highlight", c
   const arrow = {
     startSquare: highlight.uci.slice(0, 2),
     endSquare: highlight.uci.slice(2, 4),
-    color: "#2563C9",
+    color: "var(--arrow-better)",
   };
   return (
-    <li className="rounded-xl border-2 border-win/30 bg-white p-4 shadow-sm" data-highlight={highlight.label}>
+    <li className="rounded-xl border-2 border-win/30 bg-card p-4 shadow-sm" data-highlight={highlight.label}>
       <h3 className="flex items-center gap-3 heading-xl">
         <span ref={badge} className="relative inline-flex">
           <span className="rounded-full bg-win px-2.5 py-0.5 text-paper">{highlight.symbol}</span>

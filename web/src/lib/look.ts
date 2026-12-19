@@ -11,9 +11,16 @@ export const BOARDS = {
   sage: { name: names("Sage", "Шалфей") },
   plum: { name: names("Plum", "Слива") },
   slate: { name: names("Slate", "Графит") },
+  bloodmoon: { name: names("Moonlit", "Под луной") },
+  rosewindow: { name: names("Ruby glass", "Рубин") },
+  velvet: { name: names("Velvet", "Бархат") },
+  neonsign: { name: names("Midnight", "Полночь") },
+  voltage: { name: names("Voltage", "Ток") },
+  plasma: { name: names("Plasma", "Плазма") },
 } as const satisfies Record<string, { name: Names }>;
 
 // Only sets that allow any use, also in a paid product. Full licence texts: public/pieces/LICENSES.txt.
+const CHESSNUT = { author: "Alexis Luengas", licence: "Apache 2.0", link: "https://github.com/LexLuengas/chessnut-pieces" };
 const CHESS_ART = { author: "Maurizio Monge", licence: "MIT", link: "https://github.com/maurimo/chess-art" };
 export const PIECE_SETS = {
   classic: {
@@ -24,14 +31,19 @@ export const PIECE_SETS = {
   },
   chessnut: {
     name: names("Chestnut", "Каштан"),
-    author: "Alexis Luengas",
-    licence: "Apache 2.0",
-    link: "https://github.com/LexLuengas/chessnut-pieces",
+    ...CHESSNUT,
   },
   celtic: { name: names("Celtic", "Кельты"), ...CHESS_ART },
   fantasy: { name: names("Fantasy", "Фэнтези"), ...CHESS_ART },
   spatial: { name: names("Regal", "Корона"), ...CHESS_ART },
   rhosgfx: { name: names("Toy", "Игрушки"), author: "RhosGFX", licence: "CC0 1.0", link: "https://rhosgfx.itch.io/" },
+  // The themes' own: the sets above in other colours (scripts/build-pieces.mjs)
+  bloodmoon: { name: names("Thorns", "Шипы"), ...CHESS_ART },
+  rosewindow: { name: names("Cathedral", "Собор"), ...CHESS_ART },
+  velvet: { name: names("Lacquer", "Лак"), ...CHESS_ART },
+  neonsign: { name: names("Tubes", "Неон"), ...CHESS_ART },
+  voltage: { name: names("Voltage", "Ток"), ...CHESSNUT },
+  plasma: { name: names("Plasma", "Плазма"), ...CHESS_ART },
 } as const satisfies Record<string, { name: Names; author: string; licence: string; link: string }>;
 
 export type BoardName = keyof typeof BOARDS;
@@ -40,6 +52,12 @@ export type PieceSet = keyof typeof PIECE_SETS;
 // A theme dresses the whole page and brings its own board and pieces; you can still pick others.
 export const THEMES = {
   classic: { name: names("Classic", "Классика"), board: "mist", pieces: "classic" },
+  bloodmoon: { name: names("Blood Moon", "Кровавая луна"), board: "bloodmoon", pieces: "bloodmoon" },
+  rosewindow: { name: names("Rose Window", "Витраж"), board: "rosewindow", pieces: "rosewindow" },
+  velvet: { name: names("Velvet", "Бархат"), board: "velvet", pieces: "velvet" },
+  neonsign: { name: names("Neon Sign", "Неоновая вывеска"), board: "neonsign", pieces: "neonsign" },
+  voltage: { name: names("High Voltage", "Высокое напряжение"), board: "voltage", pieces: "voltage" },
+  plasma: { name: names("Plasma", "Плазма"), board: "plasma", pieces: "plasma" },
 } as const satisfies Record<string, { name: Names; board: BoardName; pieces: PieceSet }>;
 
 export type ThemeName = keyof typeof THEMES;

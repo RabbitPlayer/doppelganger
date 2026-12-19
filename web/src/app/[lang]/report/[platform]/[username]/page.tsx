@@ -128,7 +128,7 @@ async function Problem({ title, message, hint }: { title: string; message: strin
       <h1 className="heading-3xl">{title}</h1>
       <p className="mt-3 text-lg">{message}</p>
       <p className="mt-1 text-muted">{hint}</p>
-      <Link href="/" className="mt-6 inline-block rounded-lg bg-ink px-5 py-3 font-semibold text-paper">
+      <Link href="/" className="mt-6 inline-block rounded-lg bg-action px-5 py-3 font-semibold text-on-action">
         {t("Try another username", "Попробовать другой ник")}
       </Link>
     </div>
@@ -265,13 +265,13 @@ async function StyleReport({ report, card }: { report: Report; card: string | nu
           </p>
           <ol className="mt-5 grid gap-6 md:grid-cols-3">
             {report.train_first.map((idea, i) => (
-              <li key={idea.title} className="rounded-xl bg-ink p-5 text-paper">
-                <span className="font-display text-[1.75rem] leading-tight font-extrabold text-square" aria-hidden="true">
+              <li key={idea.title} className="rounded-xl bg-action p-5 text-on-action">
+                <span className="font-display text-[1.75rem] leading-tight font-extrabold text-on-action/80" aria-hidden="true">
                   {i + 1}
                 </span>
                 <h3 className="mt-2 heading-lg">{idea.title}</h3>
                 <p className="mt-2 text-sm text-paper/85">{idea.why}</p>
-                <p className="mt-3 text-sm text-square">{idea.tip}</p>
+                <p className="mt-3 text-sm text-on-action/80">{idea.tip}</p>
               </li>
             ))}
           </ol>
@@ -292,7 +292,7 @@ async function StyleReport({ report, card }: { report: Report; card: string | nu
         </div>
         <Link
           href={`/play/${player.platform}/${encodeURIComponent(player.username)}`}
-          className="shrink-0 self-start rounded-lg bg-ink px-6 py-3 font-semibold text-paper hover:bg-ink/90 sm:self-center"
+          className="shrink-0 self-start rounded-lg bg-action px-6 py-3 font-semibold text-on-action hover:bg-action/90 sm:self-center"
         >
           {t("Play your twin", "Сыграть с двойником")}
         </Link>

@@ -10,8 +10,8 @@ import { moveSound, playSound } from "@/lib/sounds";
 import { useLang, useT } from "../Language";
 import { PlayBoard } from "./PlayBoard";
 
-const YOURS = "#D9480F"; // loss colour: your move
-const BETTER = "#2563C9"; // win colour: Twin +200's move
+const YOURS = "var(--arrow-yours)"; // your move
+const BETTER = "var(--arrow-better)"; // Twin +200's move
 
 type Mode =
   | { kind: "summary" }
@@ -83,7 +83,7 @@ export function MomentCard({ moment, index, platform, username, speed, you, onPl
       : "";
 
   return (
-    <li id={`moment-${index}`} data-fen={moment.fen} data-played={played.uci} className="rounded-xl bg-white p-4 shadow-[0_1px_0_rgba(27,42,65,0.06)] sm:p-5">
+    <li id={`moment-${index}`} data-fen={moment.fen} data-played={played.uci} className="rounded-xl bg-card p-4 shadow-[0_1px_0_rgba(27,42,65,0.06)] sm:p-5">
       <h3 className="heading-xl">{t(`Move ${moment.move_number}`, `Ход ${moment.move_number}`)}</h3>
       <div className="mt-3 grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
         <div className="w-full max-w-[320px]">
@@ -149,8 +149,8 @@ export function MomentCard({ moment, index, platform, username, speed, you, onPl
             {mode.kind === "reveal" && (
               <p className="font-semibold">
                 {t(
-                  `Twin +200 would play ${better.san} (the blue arrow). Your winning chances: ${Math.round(better.win)}%.`,
-                  `Двойник +200 сыграл бы ${better.san} (синяя стрелка). Твои шансы на победу: ${Math.round(better.win)}%.`,
+                  `Twin +200 would play ${better.san} (the arrow on the board). Your winning chances: ${Math.round(better.win)}%.`,
+                  `Двойник +200 сыграл бы ${better.san} (стрелка на доске). Твои шансы на победу: ${Math.round(better.win)}%.`,
                 )}
               </p>
             )}
@@ -179,7 +179,7 @@ export function MomentCard({ moment, index, platform, username, speed, you, onPl
   );
 }
 
-/** Your winning chances: what you kept (blue), what this move gave away (orange). */
+/** Your winning chances: what you kept, then what this move gave away. */
 function Chances({ before, after, better }: { before: number; after: number; better: number }) {
   const t = useT();
   const kept = Math.min(before, after);
@@ -202,8 +202,8 @@ function Chances({ before, after, better }: { before: number; after: number; bet
       </div>
       <p className="mt-1 text-xs text-muted">
         {t(
-          `Orange is what this move gave away. With Twin +200's move: ${Math.round(better)}%.`,
-          `Оранжевым показано, сколько отнял этот ход. С ходом двойника +200 было бы ${Math.round(better)}%.`,
+          `The end of the bar is what this move gave away. With Twin +200's move: ${Math.round(better)}%.`,
+          `Конец полоски показывает, сколько отнял этот ход. С ходом двойника +200 было бы ${Math.round(better)}%.`,
         )}
       </p>
     </div>
@@ -218,7 +218,7 @@ function Button({ onClick, children, quiet }: { onClick: () => void; children: R
       className={
         quiet
           ? "rounded-lg border-2 border-ink/20 px-3 py-1.5 font-semibold hover:border-ink"
-          : "rounded-lg bg-ink px-4 py-2 font-semibold text-paper hover:bg-ink/90"
+          : "rounded-lg bg-action px-4 py-2 font-semibold text-on-action hover:bg-action/90"
       }
     >
       {children}

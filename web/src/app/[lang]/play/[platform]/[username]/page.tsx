@@ -84,7 +84,7 @@ async function PlayLoader({ params }: { params: Props["params"] }) {
               )
             : result.message}
         </p>
-        <Link href="/" className="mt-6 inline-block rounded-lg bg-ink px-5 py-3 font-semibold text-paper">
+        <Link href="/" className="mt-6 inline-block rounded-lg bg-action px-5 py-3 font-semibold text-on-action">
           {t("Try another username", "Попробовать другой ник")}
         </Link>
       </div>

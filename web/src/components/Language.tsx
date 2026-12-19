@@ -54,7 +54,7 @@ export function LanguageSwitch() {
             );
             if (!gameInProgress.current || window.confirm(question)) choose(lang);
           }}
-          className={`rounded-full px-3 py-1 ${lang === current ? "bg-ink text-paper" : "text-ink hover:bg-ink/10"}`}
+          className={`rounded-full px-3 py-1 ${lang === current ? "bg-action text-on-action" : "text-ink hover:bg-ink/10"}`}
         >
           {lang.toUpperCase()}
         </button>

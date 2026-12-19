@@ -1,0 +1,342 @@
+/* Themes: the whole page in another mood. lib/look.ts picks one with data-theme on <html>; the picker's samples carry the
+   attribute too. A theme changes colours, the heading font, the picture behind the page and the sparks; its board is
+   below it (data-board), its pieces are made by scripts/build-pieces.mjs, its picture by scripts/build-art.mjs. */
+
+/* Shared by all but Classic. :where() keeps this rule as weak as each theme's own, so those (further down) win. */
+[data-theme]:where(:not([data-theme="classic"])) {
+  color-scheme: dark;
+  font-synthesis-weight: none; /* most of these heading fonts have a single weight */
+  --color-veil: #000000;
+  --heading-spacing: 0em;
+  --rate-brilliant: #5fe3e8;
+  --rate-great: #8fbcff;
+  --rate-best: #f2ecf0;
+  --rate-good: #b9b3c2;
+  --rate-inaccuracy: #f3cf5b;
+  --rate-mistake: #ff9f5a;
+  --rate-blunder: #ff7a80;
+  --font-display: var(--font-unbounded), sans-serif;
+  --bar-quiet: var(--color-draw);
+}
+/* The site's own colours again (globals.css), for the picker's Classic sample while another theme is on. */
+[data-theme="classic"] {
+  --color-paper: #f3f5f7;
+  --color-ink: #1b2a41;
+  --font-display: var(--font-unbounded), ui-sans-serif, system-ui, sans-serif;
+}
+/* The picture behind the top of the page: bright on the home page, faint where there is a lot to read. */
+[data-theme] > body {
+  position: relative;
+  overflow-x: clip;
+}
+/* A name in big letters has to fit on one line whatever its letters are (--mirror-scale); our own title can be bigger. */
+[data-art="full"] {
+  --mirror-scale: var(--title-scale, 1);
+}
+[data-theme] > body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--art, none);
+  opacity: var(--art-faint, 0.3);
+}
+[data-theme] > body:has([data-art="full"])::before {
+  opacity: 1;
+}
+@media (max-width: 640px) {
+  [data-theme] > body:has([data-art="full"])::before {
+    opacity: var(--art-phone, 1);
+  }
+}
+
+/* ==== Crimson 1: Blood Moon ==== a cold violet night, a red moon and its double in black water. Red is rare here. */
+[data-theme="bloodmoon"] {
+  --color-paper: #15121f;
+  --color-ink: #f1e8ea;
+  --color-square: #37304a;
+  --color-muted: #b1a5b8;
+  --color-card: #211c30;
+  --color-action: #b3142d;
+  --color-on-action: #fff4f1;
+  --color-win: #e9bd6b;
+  --color-draw: #857c97;
+  --color-loss: #ff5f70;
+  --font-display: var(--font-cormorant), serif;
+  --heading-scale: 1.35;
+  --mirror-scale: 1.2;
+  --title-scale: 1.46;
+  --reflection: #ff3149;
+  --reflection-strength: 0.75;
+  --art: url("/themes/bloodmoon.svg") right -60px top -40px / 720px no-repeat;
+  --spark-1: #ff3149;
+  --spark-2: #ffd9a0;
+  --spark-width: 5px;
+  --spark-height: 12px;
+  --spark-radius: 50%;
+  --spark-reach: -58px;
+}
+[data-board="bloodmoon"] {
+  --board-light: #c6bbc9;
+  --board-dark: #897d98;
+  --board-label-on-light: #4d4159;
+  --board-label-on-dark: #fbf6fa;
+  --board-from: rgb(214 22 48 / 0.3);
+  --board-to: rgb(214 22 48 / 0.46);
+  --board-ring: #a50d27;
+  --board-selected: rgb(214 22 48 / 0.5);
+  --board-dot: rgb(40 8 22 / 0.5);
+  --board-check: rgb(255 40 60 / 0.95);
+  --arrow-yours: #e0102e;
+  --arrow-better: #a86200;
+  --board-shadow: 0 0 0 1px #4b4260, 0 18px 60px -12px rgb(190 16 45 / 0.5);
+}
+
+/* ==== Crimson 2: Rose Window ==== a cathedral at night: ruby glass between lead lines, candle gold, medieval letters. */
+[data-theme="rosewindow"] {
+  --color-paper: #1d080e;
+  --color-ink: #fbebd3;
+  --color-square: #4a1a25;
+  --color-muted: #cfa9a0;
+  --color-card: #2c0f17;
+  --color-action: #a3172f;
+  --color-on-action: #fff0d8;
+  --color-win: #f0b44c;
+  --color-draw: #8f6d70;
+  --color-loss: #ff6b6b;
+  --font-display: var(--font-ruslan), serif;
+  --heading-scale: 1.05;
+  --font-heading-small: var(--font-cormorant), serif; /* the medieval letters are hard to read when small */
+  --heading-small-scale: 1.35;
+  --mirror-scale: 0.95;
+  --title-scale: 1.12;
+  --reflection-gap: -0.3em;
+  --reflection: #d3203d;
+  --reflection-strength: 0.8;
+  --art: url("/themes/rosewindow.svg") right -220px top -260px / 900px no-repeat;
+  --spark-1: #f0b44c;
+  --spark-2: #d3203d;
+  --spark-width: 11px;
+  --spark-height: 14px;
+  --spark-shape: polygon(50% 0, 100% 70%, 35% 100%, 0 45%);
+  --spark-reach: -54px;
+}
+[data-board="rosewindow"] {
+  --board-light: #f2cbae;
+  --board-dark: #c2343f;
+  --board-label-on-light: #7a1526;
+  --board-label-on-dark: #ffe6c8;
+  --board-from: rgb(255 190 70 / 0.42);
+  --board-to: rgb(255 190 70 / 0.62);
+  --board-ring: #ffdf94;
+  --board-selected: rgb(255 190 70 / 0.7);
+  --board-dot: rgb(30 4 10 / 0.5);
+  --board-check: rgb(255 244 214 / 0.95);
+  --board-texture: linear-gradient(135deg, rgb(255 235 210 / 0.2), transparent 45%, rgb(30 0 8 / 0.16));
+  --board-line: inset 0 0 0 0.22cqw #1d080e;
+  --arrow-yours: #5c0012;
+  --arrow-better: #8a5200;
+  --board-shadow: 0 0 0 4px #12040a, 0 0 0 5px #6b4a2a, 0 20px 70px -10px rgb(240 160 60 / 0.35);
+}
+
+/* ==== Crimson 3: Velvet ==== the curtain itself: the whole page is crimson; ivory, black lacquer, old copper. */
+[data-theme="velvet"] {
+  --color-paper: #5f0818;
+  --color-ink: #fff1e4;
+  --color-square: #8a2033;
+  --color-muted: #f0c3b8;
+  --color-card: #480410;
+  --color-action: #fdebdc;
+  --color-on-action: #4a0410;
+  --color-win: #86dcc6;
+  --color-draw: #b9808a;
+  --color-loss: #ffb27c;
+  --font-display: var(--font-yeseva), serif;
+  --heading-scale: 1.2;
+  --mirror-scale: 1.15;
+  --title-scale: 1.32;
+  --reflection: #1a0206;
+  --reflection-strength: 0.9;
+  --art: url("/themes/velvet.svg") center top / 100% 640px no-repeat;
+  --spark-1: #fff1e4;
+  --spark-2: #ff8296;
+  --spark-width: 12px;
+  --spark-height: 15px;
+  --spark-radius: 80% 10% 80% 10%;
+  --spark-reach: -56px;
+}
+[data-board="velvet"] {
+  --board-light: #edd8ca;
+  --board-dark: #b05a64;
+  --board-label-on-light: #8a2a38;
+  --board-label-on-dark: #fff4ea;
+  --board-from: rgb(244 176 52 / 0.42);
+  --board-to: rgb(244 176 52 / 0.66);
+  --board-ring: #5c2a00;
+  --board-selected: rgb(244 176 52 / 0.74);
+  --board-dot: rgb(50 4 14 / 0.46);
+  --board-check: rgb(225 10 40 / 0.95);
+  --arrow-yours: #d2540a;
+  --arrow-better: #0c8069;
+  --board-shadow: 0 0 0 6px #1d0308, 0 0 0 7px #9a6a52, 0 24px 60px -10px rgb(20 0 5 / 0.8);
+}
+
+/* ==== Neon 1: Neon Sign ==== glass tubes on a wall at night. White is lit, Black is a hollow tube. */
+[data-theme="neonsign"] {
+  --color-paper: #0a0f26;
+  --color-ink: #e9f7ff;
+  --color-square: #1f2d66;
+  --color-muted: #9fb4da;
+  --color-card: #111a3d;
+  --color-action: #28d3ff;
+  --color-on-action: #03122c;
+  --color-win: #3ddcff;
+  --color-draw: #6b7eaf;
+  --color-loss: #ff9d66;
+  --font-display: var(--font-jura), sans-serif;
+  --heading-scale: 1.2;
+  --mirror-scale: 1.22;
+  --title-scale: 1.26;
+  --reflection: #2f86ff;
+  --reflection-strength: 0.8;
+  --art: url("/themes/neonsign.svg") right max(1rem, 50vw - 34rem) top 21rem / 23rem no-repeat;
+  --art-phone: 0.3;
+  --art-faint: 0.16;
+  --spark-1: #d8f8ff;
+  --spark-2: #2f86ff;
+  --spark-width: 3px;
+  --spark-height: 18px;
+  --spark-radius: 3px;
+  --spark-reach: -60px;
+}
+[data-theme="neonsign"][data-effects="on"] h1 {
+  text-shadow: 0 0 0.04em #fff, 0 0 0.18em #28d3ff, 0 0 0.5em rgb(40 120 255 / 0.9);
+}
+[data-board="neonsign"] {
+  --board-light: #37499a;
+  --board-dark: #1b2763;
+  --board-label-on-light: #dcebff;
+  --board-label-on-dark: #9fc3ff;
+  --board-from: rgb(40 211 255 / 0.2);
+  --board-to: rgb(40 211 255 / 0.34);
+  --board-ring: #5fe6ff;
+  --board-selected: rgb(40 211 255 / 0.4);
+  --board-dot: rgb(160 240 255 / 0.6);
+  --board-check: rgb(255 70 90 / 0.95);
+  --arrow-yours: #ff9d66;
+  --arrow-better: #3ddcff;
+  --board-shadow: 0 0 0 5px #0a0f26, 0 0 0 7px #c9f6ff, 0 0 12px 8px rgb(40 190 255 / 0.65), 0 0 60px 8px rgb(40 110 255 / 0.5);
+}
+
+/* Ordinary black pieces would vanish on these dark squares: they get a light behind them. */
+[data-board="neonsign"]:not([data-pieces="neonsign"]) {
+  --backlight-color: #8fc4f5;
+  --backlight: radial-gradient(closest-side, var(--backlight-color) 66%, transparent);
+}
+
+/* ==== Neon 2: High Voltage ==== the page itself is electric blue. Loud, bright, fast. */
+[data-theme="voltage"] {
+  --color-paper: #0f2fe4;
+  --color-ink: #ffffff;
+  --color-square: #3d62ff;
+  --color-muted: #d5deff;
+  --color-card: #0a21b8;
+  --color-action: #6af4ff;
+  --color-on-action: #04104f;
+  --color-win: #6af4ff;
+  --color-draw: #8ea2f5;
+  --color-loss: #ffc85c;
+  --rate-great: #c8dcff;
+  --rate-good: #d3d0e6;
+  --rate-mistake: #ffc08c;
+  --rate-blunder: #ffb5ba;
+  --font-display: var(--font-dela), sans-serif;
+  --heading-scale: 1.02;
+  --mirror-scale: 0.97;
+  --title-scale: 1.09;
+  --reflection: #6af4ff;
+  --reflection-strength: 0.75;
+  --art: url("/themes/voltage.svg") right top / 900px no-repeat;
+  --spark-1: #ffffff;
+  --spark-2: #6af4ff;
+  --spark-width: 13px;
+  --spark-height: 22px;
+  --spark-shape: polygon(62% 0, 8% 58%, 44% 58%, 30% 100%, 92% 38%, 54% 38%);
+  --spark-radius: 0;
+  --spark-reach: -62px;
+}
+[data-board="voltage"] {
+  --board-light: #e3f2ff;
+  --board-dark: #6c9bff;
+  --board-label-on-light: #1c46d8;
+  --board-label-on-dark: #04135e;
+  --board-from: rgb(0 224 255 / 0.4);
+  --board-to: rgb(0 224 255 / 0.65);
+  --board-ring: #0a21b8;
+  --board-selected: rgb(0 224 255 / 0.75);
+  --board-dot: rgb(5 20 110 / 0.5);
+  --board-check: rgb(255 120 20 / 0.95);
+  --arrow-yours: #f07800;
+  --arrow-better: #0092cc;
+  --board-shadow: 0 0 0 4px #6af4ff, 10px 10px 0 4px #071a94;
+}
+
+/* ==== Neon 3: Plasma ==== a plasma globe: threads of light reaching out of a deep blue dark, glassy pieces. */
+[data-theme="plasma"] {
+  --color-paper: #0c0838;
+  --color-ink: #eef2ff;
+  --color-square: #2a2282;
+  --color-muted: #b3b2e6;
+  --color-card: #15104f;
+  --color-action: #3b5bff;
+  --color-on-action: #ffffff;
+  --color-win: #58e6ff;
+  --color-draw: #7d7bc4;
+  --color-loss: #ff9a7a;
+  --reflection: #58e6ff;
+  --reflection-strength: 0.6;
+  --heading-spacing: -0.025em;
+  --art: url("/themes/plasma.svg") right -260px top -200px / 1000px no-repeat, linear-gradient(#1a0f6b, transparent 900px);
+  --art-phone: 0.55;
+  --spark-1: #ffffff;
+  --spark-2: #58e6ff;
+  --spark-width: 8px;
+  --spark-height: 8px;
+  --spark-radius: 50%;
+  --spark-reach: -64px;
+}
+[data-board="plasma"] {
+  --board-light: #b4bcff;
+  --board-dark: #6b6fe6;
+  --board-label-on-light: #2b2fa0;
+  --board-label-on-dark: #f0f6ff;
+  --board-from: rgb(60 235 255 / 0.34);
+  --board-to: rgb(60 235 255 / 0.55);
+  --board-ring: #d6fbff;
+  --board-selected: rgb(60 235 255 / 0.62);
+  --board-dot: rgb(14 6 70 / 0.5);
+  --board-check: rgb(255 60 110 / 0.95);
+  --arrow-yours: #e24a24;
+  --arrow-better: #0086c8;
+  --board-shadow: 0 0 0 1px #7fa4ff, 0 0 70px -6px rgb(70 120 255 / 0.85);
+}
+
+/* ==== Phones ==== the pictures are smaller and stay in the corner, away from the text. */
+@media (max-width: 640px) {
+  [data-theme="bloodmoon"] {
+    --art: url("/themes/bloodmoon.svg") right -110px top -56px / 380px no-repeat;
+  }
+  [data-theme="rosewindow"] {
+    --art: url("/themes/rosewindow.svg") right -210px top -250px / 500px no-repeat;
+  }
+  [data-theme="voltage"] {
+    --art: url("/themes/voltage.svg") right -90px top / 420px no-repeat;
+  }
+  [data-theme="plasma"] {
+    --art: url("/themes/plasma.svg") right -230px top -270px / 620px no-repeat, linear-gradient(#1a0f6b, transparent 700px);
+  }
+  [data-theme="neonsign"] {
+    --art: url("/themes/neonsign.svg") right -20px top -110px / 170px no-repeat;
+  }
+}

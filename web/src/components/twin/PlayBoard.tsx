@@ -42,6 +42,7 @@ const BOARD_STYLE = {
   borderRadius: "10px",
   boxShadow: "var(--board-shadow)",
 };
+const TEXTURE = { backgroundImage: "var(--board-texture, none)", boxShadow: "var(--board-line, none)" };
 // The last move: a tint on the square it left, a stronger one and a frame on the square it reached.
 const LAST_FROM = { background: "var(--board-from)" };
 const LAST_TO = { background: "var(--board-to)", boxShadow: "inset 0 0 0 0.6cqw var(--board-ring)" };
@@ -96,11 +97,12 @@ export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove
   }
 
   // Tap a piece, then tap where it should go (easier on phones)
-  function onSquareClick({ piece, square }: SquareHandlerArgs) {
+  function onSquareClick({ square }: SquareHandlerArgs) {
     if (!canMove) return;
     const sq = square as Square;
     if (selected && selected !== sq && tryMove(selected, sq)) return;
-    if (piece && piece.pieceType[0] === you && sq !== selected) setSelection({ fen, square: sq });
+    // Ask our own position, not the board library: while pieces glide, it still has the old one and the tap got lost.
+    if (view.get(sq)?.color === you && sq !== selected) setSelection({ fen, square: sq });
     else setSelection(null);
   }
 
@@ -145,8 +147,8 @@ export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove
           arrows: arrows ?? [],
           allowDragging: canMove,
           animationDurationInMs: MOVE_MS,
-          lightSquareStyle: { backgroundColor: "var(--board-light)" },
-          darkSquareStyle: { backgroundColor: "var(--board-dark)" },
+          lightSquareStyle: { backgroundColor: "var(--board-light)", ...TEXTURE },
+          darkSquareStyle: { backgroundColor: "var(--board-dark)", ...TEXTURE },
           lightSquareNotationStyle: { color: "var(--board-label-on-light)", fontWeight: 600 },
           darkSquareNotationStyle: { color: "var(--board-label-on-dark)", fontWeight: 600 },
           boardStyle: { ...BOARD_STYLE },
@@ -156,7 +158,7 @@ export function PlayBoard({ id, fen, orientation, you, canMove, onMove, lastMove
         <BoardRating key={r.square} square={r.square} label={r.label} flipped={orientation === "black"} />
       ))}
       {promotion && (
-        <div className="absolute inset-0 flex items-center justify-center rounded-[10px] bg-ink/55">
+        <div className="absolute inset-0 flex items-center justify-center rounded-[10px] bg-veil/55">
           <div className="rounded-xl bg-paper p-[min(1rem,3cqw)] text-center shadow-xl">
             <p className="text-sm font-semibold @min-[320px]:text-base">{t("Promote your pawn to:", "Превратить пешку:")}</p>
             <div className="mt-[min(0.75rem,2cqw)] flex gap-[min(0.5rem,1.5cqw)]">

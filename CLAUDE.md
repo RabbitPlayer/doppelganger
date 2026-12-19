@@ -263,6 +263,28 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
 - **Rule**: an endpoint that reads a saved file without importing games first must call `_check_username`.
 - Checks: 248 pytest tests; strange names checked on the live server before and after the deploy.
 
+### Session 9 (2026-12-19): fairer move ratings (live), looks and themes (waiting for the founder's pick)
+
+- The 287-rated friend: twin strength is OK ("still smart, but fine"). **Keep it as it is.**
+- Part 1, move ratings (**live**, commit `97ca8ad`): labels use winning chances *at the player's own rating* (`win_chances(cp, rating)`,
+  fitted on 2,721 real games; the twin's own checks keep the old `win_pct`, so the twins play as before). One rule for badges, review
+  and Try again: `question_mark()` in `move_ratings.py`: inaccuracy 5+, mistake 10+, blunder 20+ points; in a decided game (5+ pawns) and
+  for known theory (`theory.txt`, built by `scripts/build_theory.py`) at most an inaccuracy. Blunders per game: 2-4 -> about 1.
+  Numbers in `docs/twin-quality.md`; `scripts/label_rates.py` measures them.
+- Parts 2 + 3 are on branch **`looks`** (pushed, not deployed: `web/vercel.json` switches deployments of that branch off; **remove
+  that file when merging**).
+  - `web/src/lib/look.ts` lists boards, piece sets and themes; `looks.css` / `themes.css` hold their colours; `<html>` gets
+    `data-theme / data-board / data-pieces / data-effects` from a small script in `<head>`, so nothing flashes. Saved in `localStorage` key `look`.
+  - Pieces: one picture per set (`npm run pieces`; originals in `web/assets/pieces/`), theme pictures: `npm run art`. **Only sets that allow
+    any use** (BSD, MIT, Apache, CC0; no non-commercial, no GPL); authors in `public/pieces/LICENSES.txt` and on `/credits`.
+  - Six themes to choose from: Crimson = `bloodmoon`, `rosewindow`, `velvet`; Neon Blue = `neonsign`, `voltage`, `plasma`. The founder picks;
+    then delete the others (look.ts, themes.css, looks.css, build-pieces.mjs, build-art.mjs, fonts in layout.tsx, LICENSES.txt, public files).
+  - Fixed on the way: a tap on a piece that was still gliding got lost (it counted for the square the piece had left).
+  - `api/scripts/look_check.py`: every piece on every board has contrast 3+ at phone size, picking, remembering, gliding; `--shots
+    theme:board:pieces` takes pictures. `ui_check.py --theme NAME` plays a game in a theme. `npm test` checks text contrast (4.5+).
+  - Colours in components: use the names (`bg-card`, `bg-action text-on-action`, `var(--arrow-better)`...), never fixed colours, and don't
+    name a colour in a text ("the blue arrow"): themes change them.
+
 ### What's live now (2026-12-19)
 
 https://doppelganger-rabbit.vercel.app (Vercel, redeployed by every push to main) + the private Space on CPU basic (app code from
@@ -275,8 +297,8 @@ commit `6cd25b0`; deployed by hand with `deploy_space.py`). No open branches; no
 
 ### Next steps (in order)
 
-1. **The 287 twin**: the friend rated 287 plays their twin. Still too strong -> tune `BEGINNER_*` in `player.py` (numbers in
-   "Session 7", item 2).
+1. **Themes**: the founder picks one Crimson and one Neon Blue theme; delete the rest, merge `looks` into main (remove `web/vercel.json`),
+   check live, add the looks to the README.
 2. **User feedback on the Russian version**: show the live site to the 3 users again; is any Russian text confusing or
    unnatural? Also ask about the sounds (on a real phone), Twin +200 (fair, too hard, still human?) and the review (are the
    sentences right, is "Try again" useful?). Fix wording and bugs before building anything new.

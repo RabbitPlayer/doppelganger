@@ -8,8 +8,8 @@ import type { Quality } from "@/lib/twin";
 import { useLang, useT } from "../Language";
 
 const POLL_MS = 4000;
-const TWIN_BAR = "#2563c9"; // the twin: brand blue
-const BASELINE_BAR = "#8593a3"; // comparisons: grey, still 3:1 against the white card
+const TWIN_BAR = "var(--color-win)";
+const BASELINE_BAR = "var(--bar-quiet)"; // comparisons
 
 /** Move-match %: how often the twin picks the move you actually played, next to plain Maia-2 and
  *  random moves. While it's being measured (about a minute), it checks again every few seconds. */
@@ -37,7 +37,7 @@ export function MoveMatch({ platform, username, initial }: { platform: string; u
   }, [waiting, platform, username, lang]);
 
   return (
-    <section className="rounded-xl bg-white p-5 shadow-[0_1px_0_rgba(27,42,65,0.06)]" aria-live="polite">
+    <section className="rounded-xl bg-card p-5 shadow-[0_1px_0_rgba(27,42,65,0.06)]" aria-live="polite">
       <h2 className="heading-xl">{t("How often your twin plays your move", "Как часто двойник ходит как ты")}</h2>
       {quality.status === "done" ? (
         <Result q={quality} />

@@ -6,13 +6,13 @@ import { getT } from "@/lib/serverLang";
 export default async function Home() {
   const t = await getT();
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-6 pt-6">
+    <div data-art="full" className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-6 pt-6">
       <SiteHeader logo={false} />
       <main className="flex flex-1 flex-col justify-center py-10">
         <Mirror text="Doppelganger" maxRem={6.4} />
 
         <div className="mt-4 max-w-xl space-y-4">
-          <p className="heading-2xl sm:text-[1.6rem]">
+          <p className="heading-2xl sm:text-[calc(1.6rem*var(--heading-scale,1))]">
             {t("Beat the better version of yourself.", "Обыграй лучшую версию себя.")}
           </p>
           <p className="text-lg text-muted">

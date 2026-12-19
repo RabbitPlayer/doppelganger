@@ -24,7 +24,7 @@ beforeEach(() => {
 let fresh = 0;
 const load = () => import(`../src/lib/look.ts?${fresh++}`); // a new copy each time, like loading the page again
 
-const CSS = readFileSync("src/app/looks.css", "utf8");
+const CSS = readFileSync("src/app/looks.css", "utf8") + readFileSync("src/app/themes.css", "utf8");
 
 test("a first visit gets the site's own look", async () => {
   const { getLook, shown } = await load();
@@ -105,6 +105,7 @@ test("every board, piece set and theme has its styles, names and pictures", asyn
   }
   for (const [theme, { board, pieces }] of Object.entries(THEMES)) {
     assert.ok(board in BOARDS && pieces in PIECE_SETS, theme);
+    if (theme !== "classic") assert.ok(existsSync(`public/themes/${theme}.svg`), theme);
   }
   for (const { name } of [...Object.values(BOARDS), ...Object.values(PIECE_SETS), ...Object.values(THEMES)]) {
     assert.equal(name.length, 2);
@@ -118,5 +119,35 @@ test("every piece set has an author and a licence that allows any use", async ()
     assert.ok(author && licences.includes(author), set);
     assert.ok(!/NC|non-?commercial|GPL/i.test(licence), `${set}: ${licence}`);
   }
-  assert.deepEqual(readdirSync("assets/pieces").sort(), Object.keys(PIECE_SETS).sort());
+  // every original is offered; the rest are the themes' own, made from them
+  const originals = readdirSync("assets/pieces");
+  for (const set of originals) assert.ok(set in PIECE_SETS, set);
+  const made = readFileSync("scripts/build-pieces.mjs", "utf8");
+  for (const set of Object.keys(PIECE_SETS)) assert.ok(licences.includes(`${set}.svg`), `${set} is missing in LICENSES.txt`);
+  for (const set of Object.keys(PIECE_SETS)) assert.ok(originals.includes(set) || made.includes(`\n  ${set}: {`), set);
+});
+
+const light = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+
+test("every theme's text is easy to read (contrast 4.5 or more)", async () => {
+  const { THEMES } = await load();
+  const block = (start) => CSS.slice(CSS.indexOf(start), CSS.indexOf("}", CSS.indexOf(start)));
+  const shared = block('[data-theme]:where(:not([data-theme="classic"])) {'); // as strong as a theme's own rule, and before it
+  for (const theme of Object.keys(THEMES).filter((name) => name !== "classic")) {
+    const own = block(`[data-theme="${theme}"] {`);
+    const color = (name) => (own + shared).match(new RegExp(`--${name}: (#[0-9a-f]{6})`))?.[1] ?? assert.fail(`${theme}: ${name}`);
+    const pairs = [["color-on-action", "color-action"], ["color-ink", "color-square"], ["color-paper", "color-win"], ["color-paper", "color-loss"]];
+    for (const page of ["color-paper", "color-card"]) {
+      for (const text of ["color-ink", "color-muted", "color-win", "color-loss"]) pairs.push([text, page]);
+    }
+    for (const mark of ["brilliant", "great", "best", "good", "inaccuracy", "mistake", "blunder"]) {
+      pairs.push([`rate-${mark}`, "color-card"], ["color-paper", `rate-${mark}`]);
+    }
+    const weak = pairs.map(([a, b]) => [a, b, contrast(color(a), color(b)).toFixed(2)]).filter(([, , c]) => c < 4.5);
+    assert.deepEqual(weak, [], theme);
+  }
 });

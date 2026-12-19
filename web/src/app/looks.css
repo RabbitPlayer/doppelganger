@@ -4,7 +4,7 @@
 /* ---- Board colours ----
    light, dark: the squares. label: file and rank letters (on light squares the dark colour, on dark ones the light).
    from, to, ring: the last move: the square it left, the square it reached, and a frame around that one.
-   selected: the piece you tapped. dot: where it can go. check: the king in check. */
+   arrow: your move and the better one in the review. selected: the piece you tapped. dot: where it can go. check: the king in check. */
 :root,
 [data-board="mist"] {
   --board-light: #dfe5ec;
@@ -17,6 +17,8 @@
   --board-selected: rgb(37 99 201 / 0.5);
   --board-dot: rgb(27 42 65 / 0.38);
   --board-check: rgb(217 72 15 / 0.85);
+  --arrow-yours: #d9480f;
+  --arrow-better: #2563c9;
   --board-shadow: 0 12px 32px -12px rgb(27 42 65 / 0.45);
 }
 [data-board="walnut"] {
@@ -30,6 +32,8 @@
   --board-selected: rgb(47 125 92 / 0.6);
   --board-dot: rgb(58 34 14 / 0.4);
   --board-check: rgb(200 40 20 / 0.85);
+  --arrow-yours: #d9480f;
+  --arrow-better: #2563c9;
   --board-shadow: 0 12px 32px -12px rgb(72 44 18 / 0.55);
 }
 [data-board="sage"] {
@@ -43,6 +47,8 @@
   --board-selected: rgb(196 138 20 / 0.62);
   --board-dot: rgb(30 48 36 / 0.36);
   --board-check: rgb(205 55 25 / 0.85);
+  --arrow-yours: #d9480f;
+  --arrow-better: #2563c9;
   --board-shadow: 0 12px 32px -12px rgb(36 56 42 / 0.5);
 }
 [data-board="plum"] {
@@ -56,6 +62,8 @@
   --board-selected: rgb(224 160 32 / 0.65);
   --board-dot: rgb(54 30 66 / 0.38);
   --board-check: rgb(210 40 50 / 0.85);
+  --arrow-yours: #d9480f;
+  --arrow-better: #2563c9;
   --board-shadow: 0 12px 32px -12px rgb(60 34 74 / 0.5);
 }
 [data-board="slate"] {
@@ -69,7 +77,21 @@
   --board-selected: rgb(14 148 136 / 0.6);
   --board-dot: rgb(20 22 26 / 0.42);
   --board-check: rgb(220 50 30 / 0.85);
+  --arrow-yours: #d9480f;
+  --arrow-better: #2563c9;
   --board-shadow: 0 12px 32px -12px rgb(20 22 26 / 0.55);
+}
+
+/* ---- Marks ---- move ratings, arrows and quiet bars; dark themes have their own (themes.css). */
+:root {
+  --rate-brilliant: #0e7490;
+  --rate-great: #2563c9;
+  --rate-best: #1b2a41;
+  --rate-good: #566376;
+  --rate-inaccuracy: #a16207;
+  --rate-mistake: #c2410c;
+  --rate-blunder: #b91c1c;
+  --bar-quiet: #8593a3;
 }
 
 /* ---- Piece sets ----
@@ -92,6 +114,24 @@
 }
 [data-pieces="rhosgfx"] {
   --pieces: url("/pieces/rhosgfx.svg");
+}
+[data-pieces="bloodmoon"] {
+  --pieces: url("/pieces/bloodmoon.svg");
+}
+[data-pieces="rosewindow"] {
+  --pieces: url("/pieces/rosewindow.svg");
+}
+[data-pieces="velvet"] {
+  --pieces: url("/pieces/velvet.svg");
+}
+[data-pieces="neonsign"] {
+  --pieces: url("/pieces/neonsign.svg");
+}
+[data-pieces="voltage"] {
+  --pieces: url("/pieces/voltage.svg");
+}
+[data-pieces="plasma"] {
+  --pieces: url("/pieces/plasma.svg");
 }
 
 .piece {
@@ -123,8 +163,19 @@
 .piece[data-p^="b"] {
   background-position-y: 100%;
 }
+/* Light behind Black's pieces, for a board too dark for them (themes.css). */
+[data-piece] .piece[data-p^="b"] {
+  border-radius: 50%;
+  background-color: transparent;
+}
+[data-piece]:has(.piece[data-p^="b"]) {
+  background: var(--backlight, none);
+}
 
 /* A move starts quickly and lands softly. The board library sets only the duration (PlayBoard), as an inline style. */
 [data-piece][style*="transition"] {
   transition-timing-function: cubic-bezier(0.25, 0.75, 0.25, 1) !important;
+  /* While it glides, a piece still belongs to the square it left: a tap on it would count there and get lost. So taps go
+     through it, to the square they're on. */
+  pointer-events: none;
 }
