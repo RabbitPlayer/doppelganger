@@ -36,7 +36,7 @@ EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 RUSSIAN = {
     "Start game": "Начать партию", "Queen": "Ферзь", "Black": "Чёрные", "Resign": "Сдаться",
     "Tap again to resign": "Нажми ещё раз, чтобы сдаться", "Try again": "Попробовать ещё раз",
-    "Play on from here": "Играть дальше отсюда", "Playing on": "Играем дальше", "Your move": "Твой ход",
+    "Play on from here": "Играть дальше отсюда", "Check! Your move": "Шах! Твой ход", "Playing on": "Играем дальше", "Your move": "Твой ход",
     "Checkmate": "Мат.", "Draw": "Ничья", "resigned": "Ты сдаёшься", "from your games": "из твоих партий",
 }
 LANG = "en"
@@ -282,7 +282,8 @@ def check_review(b: Browser, username: str, out: Path, name: str, you: chess.Col
     b.screenshot(out / f"play-{name}-try.png", full_page=not phone)
 
     b.click_in("moment-1", say("Play on from here"))
-    status = b.wait_for(f"(() => {{ const s = {STATUS}; return s.includes('{say('Playing on')}') ? s : ''; }})()", 10)
+    expected = say("Check! Your move") if position.is_check() else say("Playing on")
+    status = b.wait_for(f"(() => {{ const s = {STATUS}; return s.includes('{expected}') ? s : ''; }})()", 10)
     time.sleep(1.0)  # the page scrolls back up to the board
     shown = read_board(b, you)
     assert shown.board_fen() == position.board_fen(), "play on: the board doesn't show the moment's position"
