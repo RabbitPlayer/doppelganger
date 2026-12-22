@@ -119,3 +119,20 @@ def test_fork_of_two_pieces_of_the_same_kind():
 def test_the_winning_chances_in_the_sentence_fit_your_rating():
     sentence = explain(chess.Board(QUIET), "e2e4", 1300, 112, [], [], rating=300)[1]
     assert sentence == "This threw away most of your advantage (83% → 53%)."  # 99% → 60% for a master
+
+
+def test_a_traded_queen_is_not_called_lost_when_a_bishop_is():
+    # from a real game: after 22...Qh6+ 23.g5 the queens go for each other, and White is a bishop up at the end
+    board = chess.Board("r1b2rk1/p3ppbp/2p3p1/4P3/3Q2P1/2N1K1Rq/P3B2P/7R b - - 2 22")
+    reply = ["g4g5", "g7e5", "g5h6", "e5d4", "e3d4", "c6c5", "d4e3"]
+    assert explain(board, "h3h6", 600, -150, [], reply) == ("loses_material", "This loses your bishop within a few moves.")
+
+
+def test_a_queen_trade_is_not_a_missed_queen():
+    # the best line trades queens and wins a bishop on the way
+    board = chess.Board("3qkb2/8/8/8/8/8/8/3QK2R w K - 0 1")
+    kind, text = explain(board, "e1e2", 500, 100, ["d1d8", "e8d8", "h1h8", "d8e7", "h8f8", "e7f8"], ["d8d1", "e2d1"])
+    assert "queen" not in text
+    winning = ["d1d8", "e8d8", "h1h8", "d8c7", "h8f8"]
+    kind, text = explain(board, "e1e2", 500, 100, winning, ["d8d1", "e2d1"])
+    assert (kind, text) == ("missed_win", "There was a way to win your twin's bishop here. Try to find it.")

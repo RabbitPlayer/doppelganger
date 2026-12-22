@@ -278,6 +278,24 @@ async function StyleReport({ report, card }: { report: Report; card: string | nu
         </section>
       )}
 
+      <section className="mt-14 flex flex-col gap-5 rounded-2xl border-2 border-ink p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="max-w-xl">
+          <h2 className="heading-2xl">{t("Fix your mistakes", "Работа над ошибками")}</h2>
+          <p className="mt-1 text-ink/80">
+            {t(
+              "Go back to the moments that cost you real games. Find a better move, then prove it against a bot as strong as your opponent was.",
+              "Вернись к моментам, которые стоили тебе настоящих партий. Найди ход лучше, а потом докажи это в игре против бота с рейтингом твоего соперника.",
+            )}
+          </p>
+        </div>
+        <Link
+          href={`/train/${player.platform}/${encodeURIComponent(player.username)}`}
+          className="shrink-0 self-start rounded-lg bg-action px-6 py-3 font-semibold text-on-action hover:bg-action/90 sm:self-center"
+        >
+          {t("Fix your mistakes", "Исправить ошибки")}
+        </Link>
+      </section>
+
       <BrilliantMoves platform={player.platform} username={player.username} />
 
       <section className="mt-14 flex flex-col gap-5 rounded-2xl border-2 border-ink p-6 sm:flex-row sm:items-center sm:justify-between">

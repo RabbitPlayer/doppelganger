@@ -7,6 +7,7 @@ your twin's knight can take it for free." Stockfish's lines are only read here, 
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 
 import chess
@@ -29,14 +30,14 @@ def mate_in(cp: int) -> int | None:
     return None
 
 
-def line_gain(board: chess.Board, line: Sequence[str], plies: int = LINE_PLIES) -> tuple[int, chess.PieceType | None]:
-    """Material (points) the side to move wins along the line, and the biggest piece it takes.
-    Counted at the end of the longest part of the line (up to `plies`) whose next move isn't a capture,
-    so a line cut in the middle of an exchange doesn't count half of it."""
+def _follow(board: chess.Board, line: Sequence[str], plies: int) -> tuple[int, Counter]:
+    """Material (points) the side to move wins along the line, and which pieces: +1 for each kind it wins, -1 for each it
+    loses, so a trade cancels out. Counted at the end of the longest part of the line (up to `plies`) whose next move
+    isn't a capture, so a line cut in the middle of an exchange doesn't count half of it."""
     b = board.copy(stack=False)
     me = b.turn
-    balance, biggest = 0, None
-    settled = (0, None)
+    balance, pieces = 0, Counter()
+    settled = (0, Counter())
     for i, uci in enumerate(line[:plies]):
         move = chess.Move.from_uci(uci)
         if move not in b.legal_moves:
@@ -47,17 +48,27 @@ def line_gain(board: chess.Board, line: Sequence[str], plies: int = LINE_PLIES) 
         gain = PIECE_VALUES[captured.piece_type] if captured else 0
         if move.promotion:
             gain += PIECE_VALUES[move.promotion] - 1
-        if b.turn == me:
-            balance += gain
-            if captured and (biggest is None or PIECE_VALUES[captured.piece_type] > PIECE_VALUES[biggest]):
-                biggest = captured.piece_type
-        else:
-            balance -= gain
+        sign = 1 if b.turn == me else -1
+        balance += sign * gain
+        if captured:
+            pieces[captured.piece_type] += sign
         b.push(move)
         nxt = chess.Move.from_uci(line[i + 1]) if i + 1 < min(len(line), plies) else None
         if nxt is None or not (b.is_capture(nxt) if nxt in b.legal_moves else False):
-            settled = (balance, biggest)
+            settled = (balance, pieces.copy())
     return settled
+
+
+def _biggest(pieces: Counter, sign: int) -> chess.PieceType | None:
+    """The most valuable kind of piece won (sign 1) or lost (sign -1) on balance."""
+    kinds = [kind for kind, n in pieces.items() if n * sign > 0]
+    return max(kinds, key=PIECE_VALUES.get) if kinds else None
+
+
+def line_gain(board: chess.Board, line: Sequence[str], plies: int = LINE_PLIES) -> tuple[int, chess.PieceType | None]:
+    """Material (points) the side to move wins along the line, and the biggest piece it wins (traded ones don't count)."""
+    balance, pieces = _follow(board, line, plies)
+    return balance, _biggest(pieces, 1)
 
 
 def _name(piece_type: chess.PieceType) -> str:
@@ -184,7 +195,7 @@ def explain(
 
     # Net material for you along your move and the twin's reply line: a capture by your own move counts too,
     # so an even trade or a recapture isn't called a lost piece or a missed win.
-    net, _ = line_gain(board, [played, *reply_line], LINE_PLIES + 1)
+    net, pieces = _follow(board, [played, *reply_line], LINE_PLIES + 1)
     lost = -net
     found = _hanging(board, move, reply_line, lost, who) or _fork(board, move, reply_line, lost, who)
     if found:
@@ -195,9 +206,7 @@ def explain(
         return "missed_mate", t(f"You had checkmate here in {_moves(n)}. Try to find it.",
                                 f"Здесь был мат в {_moves(n)}. Попробуй его найти.")
 
-    after = board.copy(stack=False)
-    after.push(move)
-    _, taken = line_gain(after, reply_line)  # the biggest piece of yours the twin takes
+    taken = _biggest(pieces, -1)  # the biggest piece of yours the other side wins
     if better:
         gain, piece = line_gain(board, [better, *better_line], LINE_PLIES + 1)
         if piece is not None and gain >= MIN_MATERIAL and gain - net >= MIN_MATERIAL:

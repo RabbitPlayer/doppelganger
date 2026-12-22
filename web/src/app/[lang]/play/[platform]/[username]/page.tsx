@@ -105,6 +105,10 @@ async function PlayLoader({ params }: { params: Props["params"] }) {
           <Link href={reportPath} className="underline">
             {t("See your Style Report", "Открыть отчёт о стиле")}
           </Link>
+          {" · "}
+          <Link href={`/train/${platform}/${encodeURIComponent(username)}`} className="underline">
+            {t("Fix your mistakes", "Работа над ошибками")}
+          </Link>
         </p>
       </header>
       <TwinGame info={result.info} />
