@@ -68,6 +68,26 @@ def _write_scan(platform: str, username: str, scan: dict) -> None:
     fresh.replace(path)
 
 
+class Turns:
+    """A lock that lets waiting threads in by order of arrival. With an ordinary lock, the scan that just finished a
+    game could take the next turn again and again, and a second player would wait for all 20 of the first one's games."""
+
+    def __init__(self):
+        self._condition = threading.Condition()
+        self._next, self._now = 0, 0
+
+    def __enter__(self):
+        with self._condition:
+            mine = self._next
+            self._next += 1
+            self._condition.wait_for(lambda: self._now == mine)
+
+    def __exit__(self, *_error):
+        with self._condition:
+            self._now += 1
+            self._condition.notify_all()
+
+
 class TrainingService:
     def __init__(self, load_games: Callable[[str, str], list[Game]], maia: MoveModel, judge: PositionJudge | None,
                  signer: GameSigner, background: bool = True):
@@ -77,7 +97,7 @@ class TrainingService:
         self.signer = signer
         self.background = background  # tests scan right away instead of in a thread
         self._lock = threading.Lock()
-        self._one_scan = threading.Lock()  # one scan at a time, so live games still get quick answers
+        self._turns = Turns()  # one game at a time, so live games still get quick answers; players take turns
         self._scanning: dict[tuple[str, str], dict] = {}  # the scan so far
         self._failed: set[tuple[str, str]] = set()
 
@@ -125,17 +145,17 @@ class TrainingService:
         with self._lock:
             scan = self._scanning[key]
         try:
-            with self._one_scan:
-                for game in games:
-                    if game.id in scan["games"]:
-                        continue
+            for game in games:
+                if game.id in scan["games"]:
+                    continue
+                with self._turns:
                     found = scan_game(game, self.maia, self.judge)
-                    # a new dict each time: a visit may be reading the old one right now
-                    scan = {**scan, "games": {**scan["games"], game.id: found}}
-                    _write_scan(platform, username, scan)
-                    with self._lock:
-                        self._scanning[key] = scan
-                _write_scan(platform, username, {**scan, "finished_at": time.time()})
+                # a new dict each time: a visit may be reading the old one right now
+                scan = {**scan, "games": {**scan["games"], game.id: found}}
+                _write_scan(platform, username, scan)
+                with self._lock:
+                    self._scanning[key] = scan
+            _write_scan(platform, username, {**scan, "finished_at": time.time()})
         except Exception:  # the page offers to try again; finished games stay saved
             with self._lock:
                 self._failed.add(key)

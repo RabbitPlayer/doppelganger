@@ -1,5 +1,8 @@
 """Fix your mistakes: the scan and the two training steps, through the API (made-up games, engine and Maia-2)."""
 
+import threading
+import time
+
 import chess
 import pytest
 from fastapi.testclient import TestClient
@@ -99,6 +102,36 @@ def test_a_scan_in_progress_already_shows_what_it_found(start):
     client.service._scanning[("lichess", "tester")] = {**scan, "order": ["abc", "later"]}
     data = client.get(URL).json()
     assert (data["status"], data["games_done"], data["games_total"], len(data["mistakes"])) == ("scanning", 1, 2, 1)
+
+
+def test_two_players_scans_take_turns(start, monkeypatch):
+    order, both_wait = [], threading.Event()
+
+    def slow_scan(g, maia, engine):
+        both_wait.wait(5)
+        order.append(g.opp_name)
+        return []
+
+    monkeypatch.setattr(training_module, "scan_game", slow_scan)
+    client = start(judge())
+
+    def games(name):
+        found = [game(GAME, played_at=i, game_id=f"{name}{i}") for i in range(4)]
+        for g in found:
+            g.opp_name = name
+        return found
+
+    service = client.service
+    service.background, service.load_games = True, lambda platform, username: games(username)
+    service.mistakes("lichess", "first")
+    service.mistakes("lichess", "second")
+    while service._turns._next < 2:  # both are in the queue
+        time.sleep(0.01)
+    both_wait.set()
+    end = time.time() + 10
+    while len(order) < 8 and time.time() < end:
+        time.sleep(0.01)
+    assert set(order[:2]) == {"first", "second"} and sorted(order[:4]) == ["first", "first", "second", "second"]
 
 
 def test_without_games_or_without_the_engine(start):

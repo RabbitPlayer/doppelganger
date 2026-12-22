@@ -103,6 +103,7 @@ export function Training({ platform, username }: { platform: Platform; username:
     setQueue(session(store, scan?.mistakes ?? [], now, skipped));
     setIndex(0);
     setResults([]);
+    window.scrollTo({ top: 0 }); // the board starts at the top (phones)
   }
   function finished(mistake: Mistake, fixed: boolean) {
     const now = today();

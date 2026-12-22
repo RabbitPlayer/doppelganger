@@ -220,6 +220,11 @@ export function MistakeTrainer({ platform, username, mistake, number, total, bac
   const result =
     mistake.score === 1 ? t("you won this game", "победа") : mistake.score === 0 ? t("you lost this game", "поражение") : t("this game was a draw", "ничья");
   const tone = { good: "text-win", bad: "text-loss", plain: "text-ink" };
+  const whatHappened = (
+    <p>
+      {t("In your game you played", "Твой ход в партии:")} <strong>{mistake.san}</strong>. {mistake.text[lang]}
+    </p>
+  );
   const tried = wrong > 0 || hint !== null || failed;
 
   return (
@@ -240,49 +245,29 @@ export function MistakeTrainer({ platform, username, mistake, number, total, bac
         />
       </div>
 
-      <section id="trainer" data-phase={gone ? "gone" : phase} data-busy={busy} data-fen={position.fen} data-mistake={mistake.id} className="min-w-0 max-w-xl space-y-4">
+      <section id="trainer" data-phase={gone ? "gone" : phase} data-busy={busy} data-fen={position.fen} data-mistake={mistake.id} className="min-w-0 max-w-xl space-y-3">
+        {/* Right under the board, so it's on screen on a phone too: the step, what just happened, the buttons. */}
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="heading-2xl">{t(`Mistake ${number} of ${total}`, `Ошибка ${number} из ${total}`)}</h2>
-            <p className="text-sm text-muted">
-              {speedName(mistake.speed, t)}, {playedOn(mistake.played_at, lang)}, {t(`move ${mistake.move_number}`, `ход ${mistake.move_number}`)}, {result}.{" "}
-              <a href={mistake.url} target="_blank" rel="noreferrer" className="font-semibold text-ink underline">
-                {t("See the game on", "Открыть партию на")} {PLATFORM_NAMES[platform]}
-              </a>
+            <h2 className="heading-xl">{t(`Mistake ${number} of ${total}`, `Ошибка ${number} из ${total}`)}</h2>
+            <p className="flex min-h-6 flex-wrap items-center gap-x-3 text-sm font-semibold text-ink/80">
+              {phase === "find"
+                ? t("Step 1 of 2: find a better move", "Шаг 1 из 2: найди ход лучше")
+                : t(`Step 2 of 2: keep the position for ${HOLD_MOVES} moves`, `Шаг 2 из 2: удержи позицию ${HOLD_MOVES} ходов`)}
+              {phase !== "find" && (
+                <span role="img" aria-label={t(`${kept} of ${HOLD_MOVES} moves done`, `Сделано ходов: ${kept} из ${HOLD_MOVES}`)} className="flex gap-1">
+                  {Array.from({ length: HOLD_MOVES }, (_, i) => (
+                    <span key={i} className={`size-3 rounded-full border-2 border-win ${i < kept || phase === "passed" ? "bg-win" : ""}`} />
+                  ))}
+                </span>
+              )}
             </p>
           </div>
           <SoundButton />
         </div>
 
-        <div>
-          <p className="text-lg leading-snug">
-            {t("You played", "Твой ход:")} <strong>{mistake.san}</strong>. {mistake.text[lang]}
-          </p>
-          <p className="mt-1 text-sm text-ink/80">
-            {t(
-              `Your winning chances went from ${Math.round(mistake.win_before)}% to ${Math.round(mistake.win_after)}%: how often a player with your rating would win from there.`,
-              `Твои шансы на победу: было ${Math.round(mistake.win_before)}%, стало ${Math.round(mistake.win_after)}%. Так часто игрок с твоим рейтингом выигрывал бы из этой позиции.`,
-            )}
-          </p>
-        </div>
-
-        <ol className="space-y-2">
-          <Step n={1} active={phase === "find"} done={phase !== "find"}>
-            {t("Find a better move", "Найди ход лучше")}
-          </Step>
-          <Step n={2} active={phase === "hold" || phase === "stopped"} done={phase === "passed"}>
-            <span className="flex flex-wrap items-center gap-x-3">
-              {t(`Keep the position for ${HOLD_MOVES} moves`, `Удержи позицию ${HOLD_MOVES} ходов`)}
-              <span role="img" aria-label={t(`${kept} of ${HOLD_MOVES} moves done`, `Сделано ходов: ${kept} из ${HOLD_MOVES}`)} className="flex gap-1">
-                {Array.from({ length: HOLD_MOVES }, (_, i) => (
-                  <span key={i} className={`size-3 rounded-full border-2 border-win ${i < kept ? "bg-win" : ""}`} />
-                ))}
-              </span>
-            </span>
-          </Step>
-        </ol>
-
-        <div aria-live="polite" className="min-h-24 space-y-2">
+        <div id="trainer-now" aria-live="polite" className="min-h-20 space-y-1.5">
+          {phase === "find" && !message && whatHappened}
           {message && <p className={`font-semibold ${tone[message.tone]}`}>{message.text}</p>}
           {phase === "find" && !busy && !gone && (
             <p>
@@ -296,15 +281,22 @@ export function MistakeTrainer({ platform, username, mistake, number, total, bac
           )}
           {phase === "hold" && !busy && (
             <p>
-              {t(
-                `Your move. The bot plays like a human rated ${mistake.opp_rating}, the same as your opponent. Small slips are fine, a mistake isn't.`,
-                `Твой ход. Бот играет как человек с рейтингом ${mistake.opp_rating}, как у твоего соперника. Мелкие неточности не страшны, а вот ошибаться нельзя.`,
-              )}
+              {kept === 0
+                ? t(
+                    `Your move. The bot plays like a human rated ${mistake.opp_rating}, the same as your opponent. Small slips are fine, a mistake isn't.`,
+                    `Твой ход. Бот играет как человек с рейтингом ${mistake.opp_rating}, как у твоего соперника. Мелкие неточности не страшны, а вот ошибаться нельзя.`,
+                  )
+                : t(
+                    `Good. ${HOLD_MOVES - kept} more ${HOLD_MOVES - kept === 1 ? "move" : "moves"} to go.`,
+                    `Хорошо. Осталось ходов: ${HOLD_MOVES - kept}.`,
+                  )}
             </p>
           )}
           {phase === "passed" && (
             <p id="trainer-result" data-fixed={fixed}>
-              <strong className={fixed ? "text-win" : ""}>{fixed ? t("Fixed!", "Исправлено!") : t("You did it, with some help.", "Получилось, но не с первого раза.")}</strong>{" "}
+              <strong className={fixed ? "text-win" : ""}>
+                {fixed ? t("Fixed!", "Исправлено!") : t("You got there, but not on the first try.", "Получилось, но не с первого раза.")}
+              </strong>{" "}
               {back
                 ? t(`We'll check it again ${back}.`, `Вернёмся к этой ошибке ${back}.`)
                 : t("That's three times in a row, so this one is done.", "Это третий раз подряд, так что она больше не вернётся.")}
@@ -313,7 +305,7 @@ export function MistakeTrainer({ platform, username, mistake, number, total, bac
           {error && <p className="rounded-lg border-2 border-loss/40 bg-loss/5 p-3 text-sm">{error}</p>}
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div id="trainer-buttons" className="flex flex-wrap gap-2">
           {phase === "find" && wrong >= WRONG_TRIES_FOR_HINT && !hint && !gone && (
             <Button onClick={() => void show()} disabled={busy}>{t("Show me a move", "Покажи ход")}</Button>
           )}
@@ -326,32 +318,31 @@ export function MistakeTrainer({ platform, username, mistake, number, total, bac
             <Button onClick={() => onSkip(tried)} disabled={busy} quiet>{t("Skip", "Пропустить")}</Button>
           )}
         </div>
-        {tried && phase !== "passed" && !gone && (
-          <p className="text-sm text-muted">
+
+        {/* The details, for whoever wants them */}
+        <div className="space-y-2 border-t-2 border-ink/10 pt-3 text-sm text-ink/80">
+          {tried && phase !== "passed" && !gone && (
+            <p>
+              {t("Skip it now and it comes back tomorrow.", "Если пропустить, она вернётся завтра.")}{" "}
+              {wrong === 1 && !failed && !hint && t("One wrong try is fine.", "Одна неудачная попытка не считается.")}
+            </p>
+          )}
+          {(phase !== "find" || message) && whatHappened}
+          <p>
             {t(
-              `Skip it now and it comes back tomorrow. ${wrong === 1 && !failed ? "One wrong try is fine." : ""}`,
-              `Если пропустить, она вернётся завтра. ${wrong === 1 && !failed ? "Одна неудачная попытка не считается." : ""}`,
+              `Your winning chances went from ${Math.round(mistake.win_before)}% to ${Math.round(mistake.win_after)}%: how often a player with your rating would win from there.`,
+              `Твои шансы на победу: было ${Math.round(mistake.win_before)}%, стало ${Math.round(mistake.win_after)}%. Так часто игрок с твоим рейтингом выигрывал бы из этой позиции.`,
             )}
           </p>
-        )}
+          <p>
+            {speedName(mistake.speed, t)}, {playedOn(mistake.played_at, lang)}, {t(`move ${mistake.move_number}`, `ход ${mistake.move_number}`)}, {result}.{" "}
+            <a href={mistake.url} target="_blank" rel="noreferrer" className="font-semibold text-ink underline">
+              {t("See the game on", "Открыть партию на")} {PLATFORM_NAMES[platform]}
+            </a>
+          </p>
+        </div>
       </section>
     </div>
-  );
-}
-
-function Step({ n, active, done, children }: { n: number; active: boolean; done: boolean; children: React.ReactNode }) {
-  return (
-    <li className={`flex items-center gap-3 ${active ? "font-semibold" : "text-ink/80"}`}>
-      <span
-        aria-hidden="true"
-        className={`flex size-7 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold ${
-          done ? "border-win text-win" : active ? "border-ink bg-action text-on-action" : "border-ink/20"
-        }`}
-      >
-        {done ? "✓" : n}
-      </span>
-      {children}
-    </li>
   );
 }
 
