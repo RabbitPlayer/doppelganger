@@ -16,6 +16,8 @@ from .judge import MATE_SCORE
 from .player import win_chances
 
 PIECE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
+# Who you're playing, in the sentences: (English, Russian nominative, Russian genitive).
+OPPONENTS = {"twin": ("your twin", "двойник", "двойника"), "opponent": ("your opponent", "соперник", "соперника")}
 MIN_MATERIAL = 2  # points: losing (or missing) less than this isn't called a lost piece
 LINE_PLIES = 6  # how far into a line we count material
 
@@ -66,7 +68,8 @@ def _moves(n: int) -> str:
     return t("1 move" if n == 1 else f"{n} moves", count(n, "ход", "хода", "ходов"))
 
 
-def _hanging(before: chess.Board, played: chess.Move, reply_line: Sequence[str], lost: int) -> tuple[str, str] | None:
+def _hanging(before: chess.Board, played: chess.Move, reply_line: Sequence[str], lost: int,
+             who: tuple[str, str, str]) -> tuple[str, str] | None:
     """A piece of yours the twin takes with one of its next 2 moves, that was already attackable right after
     your move: undefended, or attacked by a cheaper piece. `lost`: your net material loss, your move included."""
     after = before.copy(stack=False)
@@ -104,19 +107,20 @@ def _hanging(before: chess.Board, played: chess.Move, reply_line: Sequence[str],
                         how = "can take it for free" if undefended else "can win it"
                         how_ru = f"может забрать {yours.it} бесплатно" if undefended else f"может {yours.it} выиграть"
                         return "hanging_moved", t(
-                            f"This put your {piece} on {square} where your twin's {attacker} {how}.",
-                            f"После этого хода {yours.your} {yours.nom} на {square} под боем: {theirs.nom} двойника {how_ru}.",
+                            f"This put your {piece} on {square} where {who[0]}'s {attacker} {how}.",
+                            f"После этого хода {yours.your} {yours.nom} на {square} под боем: {theirs.nom} {who[2]} {how_ru}.",
                         )
                     return "hanging", t(
-                        f"This leaves your {piece} on {square} attacked by your twin's {attacker}, so your twin wins it.",
+                        f"This leaves your {piece} on {square} attacked by {who[0]}'s {attacker}, so {who[0]} wins it.",
                         f"Этот ход оставляет {yours.your_acc} {yours.acc} на {square} под боем: "
-                        f"{theirs.nom} двойника {yours.it} забирает.",
+                        f"{theirs.nom} {who[2]} {yours.it} забирает.",
                     )
         b.push(move)
     return None
 
 
-def _fork(before: chess.Board, played: chess.Move, reply_line: Sequence[str], lost: int) -> tuple[str, str] | None:
+def _fork(before: chess.Board, played: chess.Move, reply_line: Sequence[str], lost: int,
+          who: tuple[str, str, str]) -> tuple[str, str] | None:
     """The twin's next move attacks two things at once (your king, or pieces it can win) and wins material."""
     if not reply_line:
         return None
@@ -147,7 +151,7 @@ def _fork(before: chess.Board, played: chess.Move, reply_line: Sequence[str], lo
     one, two = PIECES[first_name], PIECES[second_name]
     what_ru = one.both if one is two else f"{one.your_acc} {one.acc} и {two.acc}"
     return "fork", t(f"This allows {san}, which attacks {what} at once (a fork).",
-                     f"Теперь у двойника есть {san} с вилкой: нападение сразу на {what_ru}.")
+                     f"Теперь у {who[2]} есть {san} с вилкой: нападение сразу на {what_ru}.")
 
 
 def explain(
@@ -160,26 +164,29 @@ def explain(
     rating: int,
     better: str | None = None,
     better_line: Sequence[str] = (),
+    opponent: str = "twin",
 ) -> tuple[str, str]:
     """(kind, sentence) for your move `played` in `board` (you to move).
     cp_before: the position's score with best play, cp_after: after your move (both from your view).
     best_line: Stockfish's line from `board`; reply_line: its line after your move (the twin's reply first);
     rating: yours (what a score is worth depends on it);
-    better / better_line: Twin +200's move and Stockfish's line after it."""
+    better / better_line: Twin +200's move and Stockfish's line after it;
+    opponent: who the sentence talks about, "twin" (a game played here) or "opponent" (one of your real games)."""
+    who = OPPONENTS[opponent]
     move = chess.Move.from_uci(played)
 
     n = mate_in(cp_after)
     if n is not None and cp_after < 0:
         when = "next move" if n == 1 else f"in {_moves(n)}"
         when_ru = "следующим ходом" if n == 1 else f"в {_moves(n)}"
-        return "allows_mate", t(f"This lets your twin checkmate you {when}.",
-                                f"Теперь двойник может поставить тебе мат {when_ru}.")
+        return "allows_mate", t(f"This lets {who[0]} checkmate you {when}.",
+                                f"Теперь {who[1]} может поставить тебе мат {when_ru}.")
 
     # Net material for you along your move and the twin's reply line: a capture by your own move counts too,
     # so an even trade or a recapture isn't called a lost piece or a missed win.
     net, _ = line_gain(board, [played, *reply_line], LINE_PLIES + 1)
     lost = -net
-    found = _hanging(board, move, reply_line, lost) or _fork(board, move, reply_line, lost)
+    found = _hanging(board, move, reply_line, lost, who) or _fork(board, move, reply_line, lost, who)
     if found:
         return found
 
@@ -195,12 +202,12 @@ def explain(
         gain, piece = line_gain(board, [better, *better_line], LINE_PLIES + 1)
         if piece is not None and gain >= MIN_MATERIAL and gain - net >= MIN_MATERIAL:
             san = board.san(chess.Move.from_uci(better))
-            return "missed_win", t(f"Twin +200's {san} wins your twin's {_name(piece)}.",
+            return "missed_win", t(f"Twin +200's {san} wins {who[0]}'s {_name(piece)}.",
                                    f"Двойник +200 играет {san} и выигрывает {PIECES[_name(piece)].acc}.")
     gain, piece = line_gain(board, best_line, LINE_PLIES + 1)
     if piece is not None and gain >= MIN_MATERIAL and gain - net >= MIN_MATERIAL:
-        return "missed_win", t(f"There was a way to win your twin's {_name(piece)} here. Try to find it.",
-                               f"Здесь можно было выиграть {PIECES[_name(piece)].acc} двойника. Попробуй найти как.")
+        return "missed_win", t(f"There was a way to win {who[0]}'s {_name(piece)} here. Try to find it.",
+                               f"Здесь можно было выиграть {PIECES[_name(piece)].acc} {who[2]}. Попробуй найти как.")
 
     if lost >= MIN_MATERIAL and taken is not None:
         return "loses_material", t(f"This loses your {_name(taken)} within a few moves.",

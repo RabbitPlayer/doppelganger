@@ -9,12 +9,16 @@ Inside one game the twin's random choices are fixed by the game id and the moves
 gives the same answer: nobody can re-ask until the twin copies their real opponent's move.
 
 Review moments get a position token, so "Try again" only judges positions from your own reviewed games.
+
+"Fix your mistakes" (training.py) works the same way: each mistake found in a finished game gets a token over its facts,
+and each attempt at it a token over the moves so far.
 """
 
 from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import logging
 import os
 import random
@@ -81,6 +85,29 @@ class GameSigner:
 
     def check_position(self, token: str | None, fen: str) -> bool:
         return _same(token or "", self.sign_position(fen))
+
+    def sign_mistake(self, platform: str, username: str, facts: dict) -> str:
+        """The token for one mistake from this player's finished games. `facts`: what the training relies on."""
+        return self._mac("mistake", platform, username.lower(), json.dumps(facts, sort_keys=True))
+
+    def check_mistake(self, token: str | None, platform: str, username: str, facts: dict) -> bool:
+        return _same(token or "", self.sign_mistake(platform, username, facts))
+
+    def _attempt_mac(self, kind: str, attempt_id: str, mistake_token: str, moves: list[str]) -> str:
+        return self._mac(kind, attempt_id, mistake_token, " ".join(moves))
+
+    def sign_attempt(self, attempt_id: str, mistake_token: str, moves: list[str]) -> str:
+        """The token for one attempt at a mistake after these moves (the whole game, from the start)."""
+        return f"{attempt_id}.{self._attempt_mac('attempt', attempt_id, mistake_token, moves)}"
+
+    def check_attempt(self, token: str | None, mistake_token: str, moves: list[str]) -> str | None:
+        """The attempt's id, if this token was made here for exactly these moves; otherwise None."""
+        attempt_id, _, sig = (token or "").partition(".")
+        return attempt_id if _same(sig, self._attempt_mac("attempt", attempt_id, mistake_token, moves)) else None
+
+    def attempt_rng(self, attempt_id: str, mistake_token: str, moves: list[str]) -> random.Random:
+        """The bot's random choices: the same every time within one attempt, different in the next one."""
+        return random.Random(int(self._attempt_mac("attempt-rng", attempt_id, mistake_token, moves), 16))
 
 
 def _same(given: str, expected: str) -> bool:

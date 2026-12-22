@@ -21,8 +21,9 @@ from .lang import language, t
 from .report import build_report
 from .twin.judge import shared_judge
 from .twin.maia import shared_maia
-from .twin.service import BadMove, NoEngine, TwinService
+from .twin.service import MAX_MOVES, BadMove, NoEngine, TwinService
 from .twin.signing import GameKey, GameSigner
+from .twin.training import NotFromHere, TrainingService
 
 judge = shared_judge()
 signer = GameSigner.from_env()  # stamps every game played here (fair play: see twin/signing.py)
@@ -31,6 +32,10 @@ NOT_SIGNED = (  # (English, Russian)
     "Эта партия сыграна не здесь против твоего двойника, поэтому её нельзя продолжить или разобрать. Начни новую.",
 )
 NOT_REVIEWED = ("This position isn't from one of your reviewed games.", "Эта позиция не из твоих разобранных партий.")
+NOT_YOUR_MISTAKE = (
+    "This mistake can't be opened any more. Reload the page to get a fresh list.",
+    "Эту ошибку больше нельзя открыть. Обнови страницу, чтобы получить свежий список.",
+)
 API_KEY = os.environ.get("API_KEY") or None  # the live server's lock (see check_key below); unset on your PC
 LOCKED = "This server only answers the Doppelganger website."
 
@@ -80,6 +85,7 @@ def _load_games(platform: str, username: str):
 
 
 twin_service = TwinService(load_games=_load_games, maia=shared_maia(), judge=judge if judge.available else None)
+training = TrainingService(load_games=_load_games, maia=shared_maia(), judge=twin_service.judge, signer=signer)
 
 
 def _check_platform(platform: str) -> None:
@@ -271,3 +277,75 @@ def twin_review_try(platform: str, username: str, body: TryRequest):
     except SiteError as exc:
         raise HTTPException(502, str(exc)) from exc
     return asdict(result)
+
+
+@app.get("/train/{platform}/{username}")
+def train_mistakes(platform: str, username: str):
+    """Mistakes from the player's newest games, to train on. Looked for in the background: ask again while the status
+    is "scanning" (the mistakes found so far are already in the answer)."""
+    _check_platform(platform)
+    _check_username(username)
+    try:
+        return training.mistakes(platform, username)
+    except PlayerNotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except SiteError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+
+class TrainMistake(BaseModel):
+    """What the server needs to know again about a mistake it sent (the browser sends the rest too; it's ignored)."""
+
+    speed: str
+    my_rating: int
+    opp_rating: int
+    moves: list[str] = Field(max_length=MAX_MOVES, description="The game before the mistake, in UCI")
+    uci: str = Field(description="The mistake")
+    token: str
+
+
+class TrainTry(BaseModel):
+    mistake: TrainMistake
+    move: str = Field(description="The better move you're trying, in UCI")
+
+
+class TrainShow(BaseModel):
+    mistake: TrainMistake
+
+
+class TrainMove(BaseModel):
+    mistake: TrainMistake
+    moves: list[str] = Field(max_length=MAX_MOVES, description="The whole game with your new move, in UCI")
+    token: str | None = Field(None, description="The token from the bot's last move")
+
+
+def _train(platform: str, username: str, mistake: TrainMistake, answer):
+    """Checks the mistake is one the server found for this player, then answers."""
+    _check_platform(platform)
+    _check_username(username)
+    try:
+        return answer(training.known(platform, username, mistake.model_dump()))
+    except NotFromHere as exc:
+        raise HTTPException(403, t(*NOT_YOUR_MISTAKE)) from exc
+    except BadMove as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except NoEngine as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+@app.post("/train/{platform}/{username}/try")
+def train_try(platform: str, username: str, body: TrainTry):
+    """Step 1, find a better move. A good one also starts step 2: the bot's answer and a token come with it."""
+    return _train(platform, username, body.mistake, lambda m: training.try_move(m, body.move))
+
+
+@app.post("/train/{platform}/{username}/show")
+def train_show(platform: str, username: str, body: TrainShow):
+    """"Show me a move": the good move Twin +200 would most likely play."""
+    return _train(platform, username, body.mistake, training.show)
+
+
+@app.post("/train/{platform}/{username}/move")
+def train_move(platform: str, username: str, body: TrainMove):
+    """Step 2, prove it: your next move after the fix is graded, then the bot answers."""
+    return _train(platform, username, body.mistake, lambda m: training.move(m, body.moves, body.token))
