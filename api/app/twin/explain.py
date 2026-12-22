@@ -141,6 +141,8 @@ def _fork(before: chess.Board, played: chess.Move, reply_line: Sequence[str], lo
     first = chess.Move.from_uci(reply_line[0])
     if first not in after.legal_moves or lost < MIN_MATERIAL:
         return None
+    if len(reply_line) > 1 and chess.Move.from_uci(reply_line[1]).to_square == first.to_square:
+        return None  # you just take the piece that attacks: a trade, not a fork
     san = after.san(first)
     b = after.copy(stack=False)
     b.push(first)

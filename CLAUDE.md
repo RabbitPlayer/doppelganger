@@ -303,6 +303,7 @@ Why: personal bots now exist elsewhere (Chessiverse, free Chessrank clones), so 
   mistakes change, raise `RULES_VERSION`.
 - `explain(opponent="opponent")` says "your opponent" instead of "your twin". Bug fixed for the review too: a traded piece is no longer
   called lost or won (only what's won or lost on balance is named).
+  And a piece you can simply take back is no longer called a fork.
 - Founder's accounts: 41 and 47 mistakes in 20 games each; a scan takes about 110 s on the PC (the live server isn't measured yet).
 - Check: `scripts/train_check.py chesscom Gamersweez [--phone --lang ru --theme velvet]` trains real mistakes in a hidden browser; it
   fails if the feedback or buttons are off the screen.

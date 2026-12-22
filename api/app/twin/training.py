@@ -31,7 +31,7 @@ from .service import BadMove, NoEngine
 from .signing import GameSigner
 
 HOLD_MOVES = 5  # moves to keep the position after the fix
-RULES_VERSION = 1  # raise it when the rules for finding mistakes change: saved scans are then done again
+RULES_VERSION = 2  # raise it when the rules for finding mistakes change: saved scans are then done again
 FRESH_SECONDS = 60 * 60  # a finished scan is trusted this long before we look for new games
 FACTS = ("speed", "my_rating", "opp_rating", "moves", "uci")  # what a mistake's token covers
 

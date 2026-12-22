@@ -136,3 +136,10 @@ def test_a_queen_trade_is_not_a_missed_queen():
     winning = ["d1d8", "e8d8", "h1h8", "d8c7", "h8f8"]
     kind, text = explain(board, "e1e2", 500, 100, winning, ["d8d1", "e2d1"])
     assert (kind, text) == ("missed_win", "There was a way to win your twin's bishop here. Try to find it.")
+
+
+def test_a_piece_you_can_simply_take_is_no_fork():
+    # ...Qxe6 "attacks" the queen and the knight, but Qxe6 takes it right away. After all the trades a knight is lost.
+    board = chess.Board("2r2r1k/p3Np1n/1q2p2Q/b7/1pbP4/PB6/1P3PPP/4R1K1 w - - 3 28")
+    kind, text = explain(board, "e1e6", 300, -100, ["b3c2"], ["b6e6", "h6e6", "c4e6", "e7c8", "f8c8", "h2h4"], 1800)
+    assert kind != "fork", text
