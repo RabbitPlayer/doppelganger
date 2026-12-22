@@ -289,6 +289,27 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   - Colours in components: use the names (`bg-card`, `bg-action text-on-action`, `var(--arrow-better)`...), never fixed colours, and don't
     name a colour in a text ("the blue arrow"): themes change them.
 
+### Session 10 (2026-12-22): Fix your mistakes (branch `fix-your-mistakes`, **not live yet**)
+
+Why: personal bots now exist elsewhere (Chessiverse, free Chessrank clones), so the value has to be getting better. Founder chose
+"find it, then prove it". Spec and plan: `docs/superpowers/{specs,plans}/2026-12-22-fix-your-mistakes*`.
+- Page `/train/{site}/{user}` (buttons on the report and play pages): mistakes from your newest 20 games. Step 1: find a better move
+  (any move without a question mark; after 2 wrong tries "Show me a move"). Step 2: keep the position for 5 moves against Maia-2 at
+  your real opponent's rating. Up to 5 per session; back tomorrow, or after 3 and 10 days when fixed; saved in the browser
+  (`localStorage` key `train`, `web/src/lib/training.ts`).
+- Backend: `api/app/twin/mistakes.py` (which mistakes; a position where Twin +200 has no good idea of 5%+ is left out),
+  `training.py` (background scan saved per game in `cache/mistakes-*.json`, players take turns game by game; the two steps),
+  `signing.py` (tokens for mistakes and attempts), endpoints `/train/...` (`GET`, `/try`, `/show`, `/move`). If the rules for finding
+  mistakes change, raise `RULES_VERSION`.
+- `explain(opponent="opponent")` says "your opponent" instead of "your twin". Bug fixed for the review too: a traded piece is no longer
+  called lost or won (only what's won or lost on balance is named).
+- Founder's accounts: 41 and 47 mistakes in 20 games each; a scan takes about 110 s on the PC (the live server isn't measured yet).
+- Check: `scripts/train_check.py chesscom Gamersweez [--phone --lang ru --theme velvet]` trains real mistakes in a hidden browser; it
+  fails if the feedback or buttons are off the screen.
+- **Next, chosen by the founder:** a really good game review that shows the best move that fits *your* style. Maia-2 only knows your
+  rating, so test on hidden games that adding your openings and habits predicts your moves better before calling it "your style".
+- Before charging money: read Chess.com's API terms and ask for written permission (its help pages speak of non-commercial tools).
+
 ### What's live now (2026-12-19)
 
 https://doppelganger-rabbit.vercel.app (Vercel, redeployed by every push to main) + the private Space on CPU basic (app code from
@@ -384,6 +405,8 @@ Level strength (bot vs bot): `api\.venv\Scripts\python scripts/level_match.py ch
 Browser check: `api\.venv\Scripts\python scripts/ui_check.py chesscom Gamersweez --phone --out <folder>`
 (backend + website running; `--black` to play Black, `--smart` for a test player that reaches promotions,
 `--resign-after N` to resign early; `--lang ru` plays in Russian and fails if English words are left; every run also checks the after-game review, Try again and Play on).
+Training check: `api\.venv\Scripts\python scripts/train_check.py chesscom Gamersweez --phone --lang ru --out <folder>` (backend + website
+running, Stockfish needed for the test player).
 Review check: `api\.venv\Scripts\python scripts/review_check.py chesscom Gamersweez` (backend running; the friend's
 game must give 48.Rh7 as a moment). The review only accepts stamped games, so start the backend *and* the script
 with the same `GAME_SECRET` (PowerShell: `$env:GAME_SECRET = "local-check"` in both windows).

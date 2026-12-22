@@ -273,13 +273,13 @@ export function MistakeTrainer({ platform, username, mistake, number, total, bac
             <p>
               {hint
                 ? t(
-                    `Try ${hint.san}: a player rated 200 points above you would likely find it. Play it on the board.`,
-                    `Попробуй ${hint.san}: такой ход, скорее всего, нашёл бы игрок с рейтингом на 200 выше. Сыграй его на доске.`,
+                    `Try ${hint.san}: of the good moves here, it's the one players rated 200 points above you would choose most. Play it on the board.`,
+                    `Попробуй ${hint.san}: из хороших ходов его чаще всего выбирали бы игроки с рейтингом на 200 выше твоего. Сыграй его на доске.`,
                   )
                 : t("Your move. Any good move counts, not just the best one.", "Твой ход. Подойдёт любой хороший ход, не только самый лучший.")}
             </p>
           )}
-          {phase === "hold" && !busy && (
+          {phase === "hold" && !busy && !gone && (
             <p>
               {kept === 0
                 ? t(

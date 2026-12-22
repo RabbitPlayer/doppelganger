@@ -22,6 +22,9 @@ Enter a Lichess or Chess.com username and you get:
   moves that cost you the most winning chances, Twin +200 (Maia-2) shows what it would have played, and one
   plain sentence says why ("This put your rook on h7 where your twin's knight can take it for free."). Try
   the position again as a puzzle, then play on from there against your twin. There's also a Resign button;
+- **Fix your mistakes**: the moments that cost you the most in your newest 20 real games. Find a better move (any good
+  move counts), then keep the position for 5 moves against a bot as strong as your opponent was. Mistakes come back
+  after a few days until they're fixed for good;
 - **your own look**: the "Look" button has two themes that change the whole site (Velvet and High Voltage), board
   colours and free piece sets. Your choice is remembered. The artists and licences are on the `/credits` page and in
   [`LICENSES.txt`](web/public/pieces/LICENSES.txt).
@@ -95,6 +98,7 @@ From `api/`, with `.venv\Scripts\python`:
   (`--levels`: also +100 / +200 with and without the safety check).
 - `scripts/level_match.py chesscom Gamersweez`: bot-vs-bot games between levels, to see how much stronger they are.
 - `scripts/play_check.py chesscom Gamersweez`: play full games against a twin through the API.
+- `scripts/train_check.py chesscom Gamersweez`: train real mistakes in a hidden browser (add `--phone`, `--lang ru`)
 - `scripts/review_check.py chesscom Gamersweez`: review a test game (a real game against a twin, moves only)
   through the API; it must find the 48.Rh7 blunder. Start the backend and this script with the same `GAME_SECRET`
   (PowerShell: `$env:GAME_SECRET = "local-check"`), since the review only accepts stamped games.

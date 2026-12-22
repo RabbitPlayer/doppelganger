@@ -62,11 +62,11 @@ All text in English and Russian (`t()`). Every number gets a one-line explanatio
 - Each of your moves is graded by the existing rules (`score_game`, `question_mark`, depth 12) at your rating **in that
   game**. Only mistakes and blunders are kept, so opening theory and already decided games are left out.
 - **Fairness filter:** Twin +200's ideas (Maia-2 at your rating +200, after the +200 safety check) must include a move
-  graded good. The most likely such move is what "Show me a move" shows. If there is none, the position is too hard to
+  graded good, with at least a 5% chance (`MIN_IDEA`). The most likely such move is what "Show me a move" shows. If there is none, the position is too hard to
   be fair training and is dropped. So the shown move still comes from Maia-2, and Stockfish only judges.
 - At most 3 mistakes per game, 30 in total.
 - Runs in the background, newest game first. Mistakes appear as games finish, so nobody has to wait for all 20.
-  One scan at a time on the server, so live games still get quick answers.
+  One game at a time on the server, players taking turns, so nobody waits for somebody else's 20 games.
 - Results are saved per game id in `cache/mistakes-{site}-{user}.json`. Finished games don't change, so a later visit
   only scans new games. A version number in the file forces a rescan if the rules change.
 - The endpoint reads a saved file, so it must call `_check_username`.
