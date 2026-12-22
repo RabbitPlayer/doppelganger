@@ -289,7 +289,7 @@ low ratings, 3 brilliant moves (!!), 5 live move ratings toggle, 4 Russian (RU /
   - Colours in components: use the names (`bg-card`, `bg-action text-on-action`, `var(--arrow-better)`...), never fixed colours, and don't
     name a colour in a text ("the blue arrow"): themes change them.
 
-### Session 10 (2026-12-22): Fix your mistakes (branch `fix-your-mistakes`, **not live yet**)
+### Session 10 (2026-12-22): Fix your mistakes (**live**, Space and website commit `3d47a84`)
 
 Why: personal bots now exist elsewhere (Chessiverse, free Chessrank clones), so the value has to be getting better. Founder chose
 "find it, then prove it". Spec and plan: `docs/superpowers/{specs,plans}/2026-12-22-fix-your-mistakes*`.
@@ -304,17 +304,19 @@ Why: personal bots now exist elsewhere (Chessiverse, free Chessrank clones), so 
 - `explain(opponent="opponent")` says "your opponent" instead of "your twin". Bug fixed for the review too: a traded piece is no longer
   called lost or won (only what's won or lost on balance is named).
   And a piece you can simply take back is no longer called a fork.
-- Founder's accounts: 41 and 47 mistakes in 20 games each; a scan takes about 110 s on the PC (the live server isn't measured yet).
+- Founder's accounts: 41 and 47 mistakes in 20 games each; a scan takes about 110 s on the PC; on the live server the first
+  mistake came after 15 s (31 s when two players scanned at once) and 10 of 20 games took 74 s.
 - Check: `scripts/train_check.py chesscom Gamersweez [--phone --lang ru --theme velvet]` trains real mistakes in a hidden browser; it
   fails if the feedback or buttons are off the screen.
 - **Next, chosen by the founder:** a really good game review that shows the best move that fits *your* style. Maia-2 only knows your
   rating, so test on hidden games that adding your openings and habits predicts your moves better before calling it "your style".
 - Before charging money: read Chess.com's API terms and ask for written permission (its help pages speak of non-commercial tools).
 
-### What's live now (2026-12-19)
+### What's live now (2026-12-22)
 
 https://doppelganger-rabbit.vercel.app (Vercel, redeployed by every push to main) + the private Space on CPU basic (app code from
-commit `97ca8ad`; deployed by hand with `deploy_space.py`). No open branches; nothing half-finished.
+commit `3d47a84`; deployed by hand with `deploy_space.py`). No open branches; nothing half-finished.
+- **Fix your mistakes** (`/train/...`): checked live on 2026-12-22 on desktop (EN) and a 390 px phone (RU), plus a normal twin game.
 - Style Report (Lichess + Chess.com) with brilliant moves and the share card; twin bot (Twin / +100 / +200) with fewer repeats
   and weaker play under 750; live move ratings switch; after-game review with Try again and Play on.
 - The whole site in Russian and English (EN / RU switch), the new fonts, and sounds with a 🔊 / 🔇 button.
@@ -327,7 +329,8 @@ commit `97ca8ad`; deployed by hand with `deploy_space.py`). No open branches; no
 1. **User feedback on the Russian version**: show the live site to the 3 users again; is any Russian text confusing or
    unnatural? Also ask about the sounds (on a real phone), Twin +200 (fair, too hard, still human?) and the review (are the
    sentences right, is "Try again" useful?). Fix wording and bugs before building anything new.
-2. **Then the next feature: accounts, saved games, progress chart** (MVP item 5).
+2. **Next feature (founder, 2026-12-22): a better game review with the best move that fits your style** (see Session 10; design it first).
+3. **Then: accounts, saved games, progress chart** (MVP item 5).
 
 Keep an eye on:
 - The first real wake-up of the Space after 48 h without visitors (not seen yet).
@@ -355,7 +358,7 @@ Remaining MVP checklist (one at a time, in order):
 2. Twin bot at your rating (opening book + Maia-2) ← done 2026-12-10
 3. +100 / +200 levels ← done 2026-12-10 (Maia-2 rating + 100/200 + Stockfish safety check; Clean Twin not yet)
 4. Post-game "where your better twin differed" (top 3 moments) ← done 2026-12-11
-5. Accounts, saved games, progress chart ← next feature
+5. Accounts, saved games, progress chart ← after the better game review
 6. Move-match % on every twin ← done 2026-12-10 (measured in the background when a twin is opened)
 
 ## Stack (stick to this)
