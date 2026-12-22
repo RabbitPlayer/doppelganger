@@ -210,7 +210,7 @@ export function Training({ platform, username }: { platform: Platform; username:
           <p id="scan-summary">
             <strong>
               {t(
-                `${mistakes.length} ${mistakes.length === 1 ? "mistake" : "mistakes"} to train from your last ${scan.games_done} ${scan.games_done === 1 ? "game" : "games"}.`,
+                `${mistakes.length} ${mistakes.length === 1 ? "mistake" : "mistakes"} to train from your ${scan.games_done === 1 ? "newest game" : `newest ${scan.games_done} games`}.`,
                 `Для тренировки: ${mistakesRu(mistakes.length)}. Проверено партий: ${scan.games_done}.`,
               )}
             </strong>{" "}
